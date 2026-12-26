@@ -1,30 +1,31 @@
-# ADR-017: Built-in Temporal Conversions and Interoperability
+# ADR-017: Built-in Temporal Conversions and Timezone Safety
 
 ## Status
-Accepted
+Accepted (Updated for v3.0.0)
 
 ## Date
-2026-09-04
+2026-09-04 (Updated: 2026-12-10)
 
 ## Context
-.NET modern temporal types (`DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`) frequently interact in modern applications. Legacy databases or external APIs often provide `DateTime` or `DateTimeOffset`, while domain models prefer modern `DateOnly` and `TimeOnly` primitives.
 
-Prior to v1.1, conversions between these types required manual converter classes or custom mapper signatures, adding boilerplate to common enterprise mapping workflows.
+Implicitly constructing `new DateTimeOffset(dateTime)` when `dateTime.Kind == DateTimeKind.Unspecified` uses `TimeZoneInfo.Local`, causing non-deterministic timezone drift across servers and throwing `ArgumentOutOfRangeException` near `DateTime.MinValue`/`MaxValue` in non-UTC timezones. Conversely, converting `DateTimeOffset -> DateTime` discards offset information.
 
 ## Decision
-Support bidirectional, zero-reflection compile-time conversions between modern .NET temporal primitives:
-1. **`DateTime` -> `DateOnly`**: Emits `global::System.DateOnly.FromDateTime(source.Property)`.
-2. **`DateOnly` -> `DateTime`**: Emits `(source.Property).ToDateTime(global::System.TimeOnly.MinValue)`.
-3. **`DateTimeOffset` -> `DateOnly`**: Emits `global::System.DateOnly.FromDateTime((source.Property).DateTime)`.
-4. **`DateOnly` -> `DateTimeOffset`**: Emits `new global::System.DateTimeOffset((source.Property).ToDateTime(global::System.TimeOnly.MinValue))`.
-5. **`DateTime` -> `DateTimeOffset`**: Emits `new global::System.DateTimeOffset(source.Property)`.
-6. **`DateTimeOffset` -> `DateTime`**: Emits `(source.Property).DateTime`.
+
+Support explicit, single-evaluation, AOT-safe temporal conversions:
+
+1. **`DateTime -> DateOnly`**: `global::System.DateOnly.FromDateTime({0})`.
+2. **`DateOnly -> DateTime`**: `({0}).ToDateTime(global::System.TimeOnly.MinValue)`.
+3. **`DateTimeOffset -> DateOnly`**: `global::System.DateOnly.FromDateTime(({0}).DateTime)`.
+4. **`DateOnly -> DateTimeOffset`**: `new global::System.DateTimeOffset(({0}).ToDateTime(global::System.TimeOnly.MinValue, global::System.DateTimeKind.Utc))`.
+5. **`DateTime -> DateTimeOffset`**: Evaluates the source expression **once** into `_dt{n}` and branches on `.Kind`:
+   - `DateTimeKind.Unspecified` $\rightarrow$ `new DateTimeOffset(_dt, TimeSpan.Zero)` (deterministic UTC).
+   - `DateTimeKind.Utc` $\rightarrow$ `new DateTimeOffset(_dt)`.
+   - `DateTimeKind.Local` $\rightarrow$ `new DateTimeOffset(_dt.ToUniversalTime())` (avoids local timezone `MinValue`/`MaxValue` overflow).
+6. **`DateTimeOffset -> DateTime`**: Emits `({0}).UtcDateTime` and raises compile-time warning **[`ELM030`](../rules/elm030.md)** (`TemporalPrecisionLoss`) alerting developers that offset metadata is discarded.
 
 ## Consequences
-### Positive
-- Built-in ergonomic conversion without manual `IConverter` boilerplate.
-- Pure inline C# code emission; zero runtime allocations or reflection.
-- 100% Native AOT and trim-compatible.
 
-### Negative
-- Assumes `TimeOnly.MinValue` (midnight UTC/local) when expanding `DateOnly` to `DateTime` / `DateTimeOffset`. If a specific time component is required, developers should use a custom `IConverter`.
+### Positive
+- Deterministic UTC normalization free of server-local timezone drift and double-getter side effects.
+- Explicit compile-time warning (`ELM030`) on offset loss.

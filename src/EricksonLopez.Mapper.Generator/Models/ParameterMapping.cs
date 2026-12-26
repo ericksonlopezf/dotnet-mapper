@@ -13,4 +13,6 @@ internal record ParameterMapping(
     bool IsSourceNullable = false,
     bool IsTargetNullable = false,
     string? CustomValueExpression = null,
-    string? CustomSourceExpression = null);
+    string? CustomSourceExpression = null,
+    string CtorParameterName = "",
+    bool UseNamedArgument = false);

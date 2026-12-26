@@ -1,13 +1,12 @@
 # ADR-D12: IMapper Generic Interface Rejected
 
 ## Status
-Rejected
+Rejected (Permanent Non-Goal)
 
 ## Date
-2026-08-13
+2026-08-13 (Updated: v3.0.0)
 
-**Status**: Accepted  
-**Date**: 2026-08-13
+See [ADR-000](adr-000-non-goals-and-rejections.md) for the master non-goals index. (Note: strongly-typed `[Mapper] public partial interface IUserMapper` declarations ARE supported and emit `UserMapperImpl : IUserMapper`.)
 
 ## Decision
 
@@ -23,13 +22,14 @@ A generic `IMapper` interface with `Map<TSource, TDestination>(source)` is **rej
 ## Alternative: Static Mapper (Primary)
 
 ```csharp
+// Usage:
+var dto = UserMapper.ToDto(user); // Go-to-Definition works perfectly
+
 [Mapper]
 public static partial class UserMapper
 {
     public static partial UserDto ToDto(User source);
 }
-// Usage:
-var dto = UserMapper.ToDto(user); // Go-to-Definition works perfectly
 ```
 
 ## Alternative: Per-Mapper Interface (DI/Testing)

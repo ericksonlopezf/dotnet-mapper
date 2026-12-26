@@ -25,10 +25,26 @@ public sealed class MapValueAttribute : Attribute
     /// <summary>
     /// Initializes a new instance of the <see cref="MapValueAttribute"/> class with the destination member name and expression.
     /// </summary>
-    /// <param name="destinationName">The name of the destination property or constructor parameter</param>
-    /// <param name="valueExpression">The valid C# expression string assigned to the destination member</param>
+    /// <param name="destinationName">The name of the destination property or constructor parameter.</param>
+    /// <param name="valueExpression">The valid C# expression string assigned to the destination member.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="destinationName"/> or <paramref name="valueExpression"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="destinationName"/> or <paramref name="valueExpression"/> is empty or consists only of white-space characters.</exception>
     public MapValueAttribute(string destinationName, string valueExpression)
     {
+        ArgumentNullException.ThrowIfNull(destinationName);
+
+        if (string.IsNullOrWhiteSpace(destinationName))
+        {
+            throw new ArgumentException("Value cannot be null or whitespace.", nameof(destinationName));
+        }
+
+        ArgumentNullException.ThrowIfNull(valueExpression);
+
+        if (string.IsNullOrWhiteSpace(valueExpression))
+        {
+            throw new ArgumentException("Value cannot be null or whitespace.", nameof(valueExpression));
+        }
+
         DestinationName = destinationName;
         ValueExpression = valueExpression;
     }

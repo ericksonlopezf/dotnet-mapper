@@ -1,0 +1,4 @@
+#nullable enable
+EricksonLopez.Mapper.Generator.MapperGenerator
+EricksonLopez.Mapper.Generator.MapperGenerator.Initialize(Microsoft.CodeAnalysis.IncrementalGeneratorInitializationContext context) -> void
+EricksonLopez.Mapper.Generator.MapperGenerator.MapperGenerator() -> void

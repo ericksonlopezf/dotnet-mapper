@@ -22,7 +22,7 @@ public sealed class EnumMappingStrategyAttribute : Attribute
     /// <summary>
     /// Initializes a new instance of the <see cref="EnumMappingStrategyAttribute"/> class with the specified enum mapping strategy.
     /// </summary>
-    /// <param name="strategy">The enum mapping strategy to apply</param>
+    /// <param name="strategy">The enum mapping strategy to apply.</param>
     public EnumMappingStrategyAttribute(EnumMappingStrategy strategy)
     {
         Strategy = strategy;

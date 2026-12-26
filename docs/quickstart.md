@@ -46,7 +46,7 @@ using MyApp;
 
 var entity = new CustomerEntity(Guid.NewGuid(), "Jane Doe", "jane@example.com");
 
-// Direct invocation without reflection (~1.2 ns, 0 Bytes allocated on heap)
+// Direct invocation without reflection (zero framework overhead)
 var dto = CustomerMapper.ToDto(entity);
 
 Console.WriteLine($"Generated DTO: {dto.Name} ({dto.Email})");
@@ -59,19 +59,19 @@ Console.WriteLine($"Generated DTO: {dto.Name} ({dto.Email})");
 If you prefer instance-based mappers registered in `IServiceCollection`:
 
 ```csharp
-// 1. Declare the class as partial (non-static)
+// 1. Register in Program.cs
+builder.Services.AddSingleton<OrderMapper>();
+
+// Or automatically register all mappers across the assembly:
+// [assembly: GenerateMapperRegistration]
+// builder.Services.AddMyAppMappers(); // Add{SanitizedAssemblyName}Mappers()
+
+// 2. Declare the class as partial (non-static)
 [Mapper]
 public partial class OrderMapper
 {
     public partial OrderDto Map(Order source);
 }
-
-// 2. Register in Program.cs
-builder.Services.AddSingleton<OrderMapper>();
-
-// Or automatically register all mappers across the assembly:
-// [assembly: GenerateMapperRegistration]
-// builder.Services.AddGeneratedMappers();
 ```
 
 ---
@@ -98,6 +98,6 @@ Result<CustomerDto> dtoResult = result.Map(CustomerMapper.ToDto);
 
 ## 6. Next Steps
 
-- Explore the 11-level progressive guides in [`docs/showcase/`](showcase/level-00-conceptual.md).
 - Review all 28 recipes in the [`Cookbook`](cookbook.md).
+- Explore the [`Architecture Guide`](architecture-guide.md) and [`Diagnostic Rules`](rules/index.md).
 - Consult the complete [`API Reference`](api-reference.md).

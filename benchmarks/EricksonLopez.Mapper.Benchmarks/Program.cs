@@ -4,219 +4,174 @@ using System.Collections.Generic;
 using System.Linq;
 using AutoMapper;
 using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Running;
 using EricksonLopez.Mapper;
 using Mapster;
 
 namespace Benchmarks;
 
-// ── Value Object / Strongly Typed ID types ──────────────────────────────────
-/// <summary>Represents a strongly typed user identifier for benchmark scenarios.</summary>
+// Value Object / Strongly Typed ID types
+[ValueObject]
 public readonly record struct UserId(Guid Value);
-/// <summary>Represents a monetary amount value object for benchmark scenarios.</summary>
+[ValueObject]
 public readonly record struct Money(decimal Amount);
-/// <summary>Represents an email address value object for benchmark scenarios.</summary>
+[ValueObject]
 public readonly record struct Email(string Value);
 
-// ── Polymorphic types ───────────────────────────────────────────────────────
-/// <summary>Represents the abstract base for all animal types in polymorphic mapping benchmarks.</summary>
+// Polymorphic types
 public abstract class Animal
 {
-    /// <summary>Gets or sets the name of the animal.</summary>
     public string Name { get; set; } = "";
 }
-/// <summary>Represents a dog entity in polymorphic mapping benchmarks.</summary>
 public class Dog : Animal
 {
-    /// <summary>Gets or sets the breed of the dog.</summary>
     public string Breed { get; set; } = "";
 }
-/// <summary>Represents a cat entity in polymorphic mapping benchmarks.</summary>
 public class Cat : Animal
 {
-    /// <summary>Gets a value indicating whether the cat is kept indoors.</summary>
     public bool IsIndoor { get; set; }
 }
-/// <summary>Represents a fish entity in polymorphic mapping benchmarks.</summary>
 public class Fish : Animal
 {
-    /// <summary>Gets or sets the species name of the fish.</summary>
     public string Species { get; set; } = "";
 }
 
-/// <summary>Represents a data transfer object for an animal.</summary>
 public class AnimalDto
 {
-    /// <summary>Gets or sets the name of the animal.</summary>
     public string Name { get; set; } = "";
 }
-/// <summary>Represents a data transfer object for a dog.</summary>
 public class DogDto : AnimalDto
 {
-    /// <summary>Gets or sets the breed of the dog.</summary>
     public string Breed { get; set; } = "";
 }
-/// <summary>Represents a data transfer object for a cat.</summary>
 public class CatDto : AnimalDto
 {
-    /// <summary>Gets a value indicating whether the cat is kept indoors.</summary>
     public bool IsIndoor { get; set; }
 }
-/// <summary>Represents a data transfer object for a fish.</summary>
 public class FishDto : AnimalDto
 {
-    /// <summary>Gets or sets the species name of the fish.</summary>
     public string Species { get; set; } = "";
 }
 
-// ── Simple POCO ─────────────────────────────────────────────────────────────
-/// <summary>Represents a simple POCO source model for mapping benchmarks.</summary>
+// Simple POCO
 public class SimplePocoSource
 {
-    /// <summary>Gets or sets the name field.</summary>
     public string Name { get; set; } = string.Empty;
-    /// <summary>Gets or sets the age field.</summary>
     public int Age { get; set; }
 }
-/// <summary>Represents a simple POCO destination model for mapping benchmarks.</summary>
 public class SimplePocoTarget
 {
-    /// <summary>Gets or sets the name field.</summary>
     public string Name { get; set; } = string.Empty;
-    /// <summary>Gets or sets the age field.</summary>
     public int Age { get; set; }
 }
 
-// ── Record Type ─────────────────────────────────────────────────────────────
-/// <summary>Represents an immutable record source type for mapping benchmarks.</summary>
+// Record Type
 public record RecordSource(string Name, int Age);
-/// <summary>Represents an immutable record destination type for mapping benchmarks.</summary>
 public record RecordTarget(string Name, int Age);
 
-// ── Collection ──────────────────────────────────────────────────────────────
-/// <summary>Represents a collection source model for mapping benchmarks.</summary>
+// Collection
 public class CollectionSource
 {
-    /// <summary>Gets or sets the list of items to map.</summary>
     public List<string> Items { get; set; } = new();
 }
-/// <summary>Represents a collection destination model for mapping benchmarks.</summary>
 public class CollectionTarget
 {
-    /// <summary>Gets or sets the mapped list of items.</summary>
     public List<string> Items { get; set; } = new();
 }
 
-// ── Deep Nested ─────────────────────────────────────────────────────────────
-/// <summary>Represents the deepest nesting level (5) of the benchmark source model.</summary>
+// Deep Nested
 public class Nested5
 {
-    /// <summary>Gets or sets the leaf string value.</summary>
     public string Val { get; set; } = string.Empty;
 }
-/// <summary>Represents nesting level 4 of the benchmark source model.</summary>
 public class Nested4
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Nested5 Level5 { get; set; } = null!;
 }
-/// <summary>Represents nesting level 3 of the benchmark source model.</summary>
 public class Nested3
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Nested4 Level4 { get; set; } = null!;
 }
-/// <summary>Represents nesting level 2 of the benchmark source model.</summary>
 public class Nested2
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Nested3 Level3 { get; set; } = null!;
 }
-/// <summary>Represents nesting level 1 of the benchmark source model.</summary>
 public class Nested1
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Nested2 Level2 { get; set; } = null!;
 }
 
-/// <summary>Represents the deepest nesting level (5) of the benchmark destination DTO.</summary>
 public class Dto5
 {
-    /// <summary>Gets or sets the leaf string value.</summary>
     public string Val { get; set; } = string.Empty;
 }
-/// <summary>Represents nesting level 4 of the benchmark destination DTO.</summary>
 public class Dto4
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Dto5 Level5 { get; set; } = null!;
 }
-/// <summary>Represents nesting level 3 of the benchmark destination DTO.</summary>
 public class Dto3
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Dto4 Level4 { get; set; } = null!;
 }
-/// <summary>Represents nesting level 2 of the benchmark destination DTO.</summary>
 public class Dto2
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Dto3 Level3 { get; set; } = null!;
 }
-/// <summary>Represents nesting level 1 of the benchmark destination DTO.</summary>
 public class Dto1
 {
-    /// <summary>Gets or sets the next nested level.</summary>
     public Dto2 Level2 { get; set; } = null!;
 }
 
-/// <summary>Represents a complex source model with deep nesting and large collections for benchmark scenarios.</summary>
 public class SourceModel
 {
-    /// <summary>Gets or sets the unique identifier of the model.</summary>
     public Guid Id { get; set; }
-    /// <summary>Gets or sets the deeply nested object structure for the benchmark.</summary>
     public Nested1 Nested { get; set; } = null!;
-    /// <summary>Gets or sets the large collection of string items for the benchmark.</summary>
     public List<string> LargeCollection { get; set; } = new();
 }
 
-/// <summary>Represents a complex destination model with value objects and nested DTOs for benchmark scenarios.</summary>
 public class TargetModel
 {
-    /// <summary>Gets or sets the strongly typed user identifier.</summary>
     public UserId Id { get; set; } = default;
-    /// <summary>Gets or sets the deeply nested DTO structure for the benchmark.</summary>
     public Dto1 Nested { get; set; } = null!;
-    /// <summary>Gets or sets the large collection of string items for the benchmark.</summary>
     public List<string> LargeCollection { get; set; } = new();
 }
 
-// ── Value Object source/dest ─────────────────────────────────────────────────
-/// <summary>Represents an order source with primitive types for value object mapping benchmarks.</summary>
+// Value Object source/dest
 public class OrderSource
 {
-    /// <summary>Gets or sets the unique identifier of the order.</summary>
     public Guid Id { get; set; }
-    /// <summary>Gets or sets the order amount as a raw decimal.</summary>
     public decimal Amount { get; set; }
-    /// <summary>Gets or sets the customer email address as a raw string.</summary>
     public string Email { get; set; } = "";
 }
 
-/// <summary>Represents an order destination DTO with value object types for mapping benchmarks.</summary>
 public class OrderDto
 {
-    /// <summary>Gets or sets the strongly typed user identifier.</summary>
     public UserId Id { get; set; } = default;
-    /// <summary>Gets or sets the monetary amount as a value object.</summary>
     public Money Amount { get; set; } = default;
-    /// <summary>Gets or sets the customer email address as a value object.</summary>
     public Email Email { get; set; } = default;
 }
 
-// ── Mapper definitions ────────────────────────────────────────────────────────
-/// <summary>Provides compile-time-generated mapping for all benchmark scenarios using the EricksonLopez.Mapper source generator.</summary>
+// Enum -> string (Zero-Alloc switch)
+public enum OrderStatus
+{
+    /// <summary>Order is pending.</summary>
+    Pending,
+    /// <summary>Order is confirmed.</summary>
+    Confirmed,
+    /// <summary>Order has shipped.</summary>
+    Shipped,
+    /// <summary>Order has been delivered.</summary>
+    Delivered,
+    /// <summary>Order was cancelled.</summary>
+    Cancelled
+}
+
+public readonly record struct EnumSource(OrderStatus Status);
+
+public readonly record struct EnumTarget(string Status);
+
+// Mapper definitions
 [EricksonLopez.Mapper.Mapper(StrictMapping = false)]
 public partial class BenchmarkMapper
 {
@@ -239,6 +194,8 @@ public partial class BenchmarkMapper
     public partial RecordTarget Map(RecordSource source);
     /// <summary>Maps a <see cref="CollectionSource"/> to a <see cref="CollectionTarget"/>.</summary>
     public partial CollectionTarget Map(CollectionSource source);
+    /// <summary>Maps an <see cref="EnumSource"/> to an <see cref="EnumTarget"/> using zero-alloc nameof switch.</summary>
+    public partial EnumTarget MapEnum(EnumSource source);
 
     // Value Objects / Strongly Typed IDs
     /// <summary>Maps an <see cref="OrderSource"/> to an <see cref="OrderDto"/>, wrapping primitive fields in value objects.</summary>
@@ -258,8 +215,7 @@ public partial class BenchmarkMapper
     public partial FishDto Map(Fish source);
 }
 
-/// <summary>Provides Mapperly-generated mapping for all benchmark scenarios, used as a competitive baseline.</summary>
-[Riok.Mapperly.Abstractions.Mapper]
+[Riok.Mapperly.Abstractions.Mapper(UseDeepCloning = true)]
 public partial class MapperlyBenchmarkMapper
 {
     /// <summary>Maps a <see cref="SourceModel"/> to a <see cref="TargetModel"/>.</summary>
@@ -270,6 +226,8 @@ public partial class MapperlyBenchmarkMapper
     public partial RecordTarget Map(RecordSource source);
     /// <summary>Maps a <see cref="CollectionSource"/> to a <see cref="CollectionTarget"/>.</summary>
     public partial CollectionTarget Map(CollectionSource source);
+    /// <summary>Maps an <see cref="EnumSource"/> to an <see cref="EnumTarget"/>.</summary>
+    public partial EnumTarget MapEnum(EnumSource source);
 
     /// <summary>Maps an <see cref="OrderSource"/> to an <see cref="OrderDto"/>.</summary>
     public partial OrderDto MapOrder(OrderSource source);
@@ -294,11 +252,11 @@ public partial class MapperlyBenchmarkMapper
     public partial AnimalDto MapAnimal(Animal source);
 }
 
-// ── Benchmark classes ─────────────────────────────────────────────────────────
+// Benchmark classes
 
-/// <summary>Benchmarks comparing mapping performance for complex, POCO, record, and collection scenarios across multiple mapper libraries.</summary>
 [MemoryDiagnoser]
-[BenchmarkDotNet.Attributes.ShortRunJob]
+[GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
+[CategoriesColumn]
 public class MappingBenchmarks
 {
     private SourceModel _source = null!;
@@ -309,6 +267,10 @@ public class MappingBenchmarks
     private BenchmarkMapper _mapper = null!;
     private AutoMapper.IMapper _autoMapper = null!;
     private MapperlyBenchmarkMapper _mapperly = null!;
+    private Func<SourceModel, TargetModel> _mapsterComplex = null!;
+    private Func<SimplePocoSource, SimplePocoTarget> _mapsterPoco = null!;
+    private Func<RecordSource, RecordTarget> _mapsterRecord = null!;
+    private Func<CollectionSource, CollectionTarget> _mapsterCollection = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -342,10 +304,27 @@ public class MappingBenchmarks
         }, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
         _autoMapper = config.CreateMapper();
 
-        TypeAdapterConfig<Guid, UserId>.NewConfig().MapWith(g => new UserId(g));
+        var mapsterConfig = new TypeAdapterConfig();
+        mapsterConfig.NewConfig<Guid, UserId>().MapWith(g => new UserId(g));
+        mapsterConfig.NewConfig<Nested5, Dto5>();
+        mapsterConfig.NewConfig<Nested4, Dto4>();
+        mapsterConfig.NewConfig<Nested3, Dto3>();
+        mapsterConfig.NewConfig<Nested2, Dto2>();
+        mapsterConfig.NewConfig<Nested1, Dto1>();
+        mapsterConfig.NewConfig<SourceModel, TargetModel>();
+        mapsterConfig.NewConfig<SimplePocoSource, SimplePocoTarget>();
+        mapsterConfig.NewConfig<RecordSource, RecordTarget>();
+        mapsterConfig.NewConfig<CollectionSource, CollectionTarget>();
+        mapsterConfig.Compile();
+
+        _mapsterComplex = mapsterConfig.GetMapFunction<SourceModel, TargetModel>();
+        _mapsterPoco = mapsterConfig.GetMapFunction<SimplePocoSource, SimplePocoTarget>();
+        _mapsterRecord = mapsterConfig.GetMapFunction<RecordSource, RecordTarget>();
+        _mapsterCollection = mapsterConfig.GetMapFunction<CollectionSource, CollectionTarget>();
     }
 
     [Benchmark(Baseline = true)]
+    [BenchmarkCategory("Complex")]
     public TargetModel Manual_Complex()
     {
         var target = new TargetModel
@@ -382,41 +361,99 @@ public class MappingBenchmarks
     }
 
     [Benchmark]
+    [BenchmarkCategory("Complex")]
     public TargetModel Generator_Complex() => _mapper.ToTarget(_source);
 
     [Benchmark]
+    [BenchmarkCategory("Complex")]
     public TargetModel Mapperly_Complex() => _mapperly.ToTarget(_source);
 
     [Benchmark]
-    public TargetModel Mapster_Complex() => _source.Adapt<TargetModel>();
+    [BenchmarkCategory("Complex")]
+    public TargetModel Mapster_Complex() => _mapsterComplex(_source);
 
     [Benchmark]
+    [BenchmarkCategory("Complex")]
     public TargetModel AutoMapper_Complex() => _autoMapper.Map<TargetModel>(_source);
 
-    [Benchmark]
+    [Benchmark(Baseline = true)]
+    [BenchmarkCategory("Poco")]
     public SimplePocoTarget Manual_Poco() => new SimplePocoTarget { Name = _poco.Name, Age = _poco.Age };
 
     [Benchmark]
+    [BenchmarkCategory("Poco")]
     public SimplePocoTarget Generator_Poco() => _mapper.Map(_poco);
 
     [Benchmark]
+    [BenchmarkCategory("Poco")]
     public SimplePocoTarget Mapperly_Poco() => _mapperly.Map(_poco);
 
     [Benchmark]
-    public SimplePocoTarget Mapster_Poco() => _poco.Adapt<SimplePocoTarget>();
+    [BenchmarkCategory("Poco")]
+    public SimplePocoTarget Mapster_Poco() => _mapsterPoco(_poco);
 
     [Benchmark]
+    [BenchmarkCategory("Poco")]
     public SimplePocoTarget AutoMapper_Poco() => _autoMapper.Map<SimplePocoTarget>(_poco);
+
+    [Benchmark(Baseline = true)]
+    [BenchmarkCategory("Record")]
+    public RecordTarget Manual_Record() => new RecordTarget(_record.Name, _record.Age);
+
+    [Benchmark]
+    [BenchmarkCategory("Record")]
+    public RecordTarget Generator_Record() => _mapper.Map(_record);
+
+    [Benchmark]
+    [BenchmarkCategory("Record")]
+    public RecordTarget Mapperly_Record() => _mapperly.Map(_record);
+
+    [Benchmark]
+    [BenchmarkCategory("Record")]
+    public RecordTarget Mapster_Record() => _mapsterRecord(_record);
+
+    [Benchmark]
+    [BenchmarkCategory("Record")]
+    public RecordTarget AutoMapper_Record() => _autoMapper.Map<RecordTarget>(_record);
+
+    [Benchmark(Baseline = true)]
+    [BenchmarkCategory("Collection")]
+    public CollectionTarget Manual_Collection()
+    {
+        var items = new List<string>(_collection.Items.Count);
+        foreach (var item in _collection.Items)
+        {
+            items.Add(item);
+        }
+
+        return new CollectionTarget { Items = items };
+    }
+
+    [Benchmark]
+    [BenchmarkCategory("Collection")]
+    public CollectionTarget Generator_Collection() => _mapper.Map(_collection);
+
+    [Benchmark]
+    [BenchmarkCategory("Collection")]
+    public CollectionTarget Mapperly_Collection() => _mapperly.Map(_collection);
+
+    [Benchmark]
+    [BenchmarkCategory("Collection")]
+    public CollectionTarget Mapster_Collection() => _mapsterCollection(_collection);
+
+    [Benchmark]
+    [BenchmarkCategory("Collection")]
+    public CollectionTarget AutoMapper_Collection() => _autoMapper.Map<CollectionTarget>(_collection);
 }
 
-/// <summary>Benchmarks comparing Value Object wrapping and unwrapping mapping performance across multiple mapper libraries.</summary>
 [MemoryDiagnoser]
-[BenchmarkDotNet.Attributes.ShortRunJob]
 public class ValueObjectBenchmarks
 {
     private OrderSource _order = null!;
     private BenchmarkMapper _mapper = null!;
     private MapperlyBenchmarkMapper _mapperly = null!;
+    private Func<OrderSource, OrderDto> _mapsterOrder = null!;
+    private AutoMapper.IMapper _autoMapper = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -430,8 +467,22 @@ public class ValueObjectBenchmarks
         _mapper = new BenchmarkMapper();
         _mapperly = new MapperlyBenchmarkMapper();
 
-        TypeAdapterConfig<decimal, Money>.NewConfig().MapWith(g => new Money(g));
-        TypeAdapterConfig<string, Email>.NewConfig().MapWith(g => new Email(g));
+        var mapsterConfig = new TypeAdapterConfig();
+        mapsterConfig.NewConfig<Guid, UserId>().MapWith(g => new UserId(g));
+        mapsterConfig.NewConfig<decimal, Money>().MapWith(g => new Money(g));
+        mapsterConfig.NewConfig<string, Email>().MapWith(g => new Email(g));
+        mapsterConfig.NewConfig<OrderSource, OrderDto>();
+        mapsterConfig.Compile();
+        _mapsterOrder = mapsterConfig.GetMapFunction<OrderSource, OrderDto>();
+
+        var amConfig = new AutoMapper.MapperConfiguration(cfg =>
+        {
+            cfg.CreateMap<Guid, UserId>().ConstructUsing(g => new UserId(g));
+            cfg.CreateMap<decimal, Money>().ConstructUsing(m => new Money(m));
+            cfg.CreateMap<string, Email>().ConstructUsing(e => new Email(e));
+            cfg.CreateMap<OrderSource, OrderDto>();
+        }, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        _autoMapper = amConfig.CreateMapper();
     }
 
     [Benchmark(Baseline = true)]
@@ -449,17 +500,20 @@ public class ValueObjectBenchmarks
     public OrderDto Mapperly_ValueObjects() => _mapperly.MapOrder(_order);
 
     [Benchmark]
-    public OrderDto Mapster_ValueObjects() => _order.Adapt<OrderDto>();
+    public OrderDto Mapster_ValueObjects() => _mapsterOrder(_order);
+
+    [Benchmark]
+    public OrderDto AutoMapper_ValueObjects() => _autoMapper.Map<OrderDto>(_order);
 }
 
-/// <summary>Benchmarks comparing polymorphic dispatch mapping performance across multiple mapper libraries.</summary>
 [MemoryDiagnoser]
-[BenchmarkDotNet.Attributes.ShortRunJob]
 public class PolymorphicBenchmarks
 {
     private Animal[] _animals = null!;
     private BenchmarkMapper _mapper = null!;
     private MapperlyBenchmarkMapper _mapperly = null!;
+    private Func<Animal, AnimalDto> _mapsterAnimal = null!;
+    private AutoMapper.IMapper _autoMapper = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -473,6 +527,29 @@ public class PolymorphicBenchmarks
         };
         _mapper = new BenchmarkMapper();
         _mapperly = new MapperlyBenchmarkMapper();
+
+        var mapsterConfig = new TypeAdapterConfig();
+        mapsterConfig.NewConfig<Animal, AnimalDto>()
+            .Include<Dog, DogDto>()
+            .Include<Cat, CatDto>()
+            .Include<Fish, FishDto>();
+        mapsterConfig.NewConfig<Dog, DogDto>();
+        mapsterConfig.NewConfig<Cat, CatDto>();
+        mapsterConfig.NewConfig<Fish, FishDto>();
+        mapsterConfig.Compile();
+        _mapsterAnimal = mapsterConfig.GetMapFunction<Animal, AnimalDto>();
+
+        var amConfig = new AutoMapper.MapperConfiguration(cfg =>
+        {
+            cfg.CreateMap<Animal, AnimalDto>()
+                .Include<Dog, DogDto>()
+                .Include<Cat, CatDto>()
+                .Include<Fish, FishDto>();
+            cfg.CreateMap<Dog, DogDto>();
+            cfg.CreateMap<Cat, CatDto>();
+            cfg.CreateMap<Fish, FishDto>();
+        }, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        _autoMapper = amConfig.CreateMapper();
     }
 
     [Benchmark(Baseline = true)]
@@ -509,16 +586,68 @@ public class PolymorphicBenchmarks
             result[i] = _mapperly.MapAnimal(_animals[i]);
         return result;
     }
+
+    [Benchmark]
+    public AnimalDto[] Mapster_Polymorphic()
+    {
+        var result = new AnimalDto[_animals.Length];
+        for (int i = 0; i < _animals.Length; i++)
+            result[i] = _mapsterAnimal(_animals[i]);
+        return result;
+    }
+
+    [Benchmark]
+    public AnimalDto[] AutoMapper_Polymorphic()
+    {
+        var result = new AnimalDto[_animals.Length];
+        for (int i = 0; i < _animals.Length; i++)
+            result[i] = _autoMapper.Map<AnimalDto>(_animals[i]);
+        return result;
+    }
 }
 
-/// <summary>Entry point for the EricksonLopez.Mapper benchmark runner.</summary>
+[MemoryDiagnoser]
+public class EnumToStringBenchmarks
+{
+    private EnumSource _source;
+    private BenchmarkMapper _mapper = null!;
+    private MapperlyBenchmarkMapper _mapperly = null!;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        _source = new EnumSource(OrderStatus.Shipped);
+        _mapper = new BenchmarkMapper();
+        _mapperly = new MapperlyBenchmarkMapper();
+    }
+
+    [Benchmark(Baseline = true)]
+    public EnumTarget Manual_ZeroAlloc_EnumToString()
+    {
+        var status = _source.Status switch
+        {
+            OrderStatus.Pending => nameof(OrderStatus.Pending),
+            OrderStatus.Confirmed => nameof(OrderStatus.Confirmed),
+            OrderStatus.Shipped => nameof(OrderStatus.Shipped),
+            OrderStatus.Delivered => nameof(OrderStatus.Delivered),
+            OrderStatus.Cancelled => nameof(OrderStatus.Cancelled),
+            _ => _source.Status.ToString()
+        };
+        return new EnumTarget(status);
+    }
+
+    [Benchmark]
+    public EnumTarget Generator_ZeroAlloc_EnumToString() => _mapper.MapEnum(_source);
+
+    [Benchmark]
+    public EnumTarget Mapperly_EnumToString() => _mapperly.MapEnum(_source);
+}
+
 public class Program
 {
     public static void Main(string[] args)
     {
-        BenchmarkRunner.Run<MappingBenchmarks>();
-        BenchmarkRunner.Run<ValueObjectBenchmarks>();
-        BenchmarkRunner.Run<PolymorphicBenchmarks>();
+        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
     }
 }
 

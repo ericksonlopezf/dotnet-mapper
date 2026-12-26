@@ -4,10 +4,11 @@
 
 `EricksonLopez.Mapper` follows Semantic Versioning.
 
-| Version | Supported          | Security Patch SLA |
+| Version | Status             | Notes                                  |
 | :--- | :--- | :--- |
-| **2.x** | :white_check_mark: | Active (high priority) |
-| **1.x** | :white_check_mark: | Maintenance (security patches only) |
+| **3.x** | :white_check_mark: | Active release candidate on `main` (`.NET 10 LTS`) |
+| **2.x** | :warning: | Published NuGet baseline (`2.0.0`, superseded by `3.0.0` on `main`) |
+| **1.x** | :x: | End of Life |
 | **< 1.0** | :x: | None (Pre-release) |
 
 ---
@@ -21,7 +22,7 @@ You can expect an initial response within **24 hours**.
 
 Please include the following information in your report:
 - The exact package ID and version of `EricksonLopez.Mapper` you are using.
-- Your .NET target framework (e.g., `net8.0`, `net9.0`, `net10.0`).
+- Your .NET target framework (e.g., `net10.0`).
 - Whether you are compiling under NativeAOT (`PublishAot=true`).
 - A clear, concise description of the vulnerability and its potential impact.
 - Minimal reproduction steps (a C# code snippet or small repository).
@@ -45,14 +46,15 @@ We implement comprehensive supply chain security controls across build and relea
   ```bash
   gh attestation verify <package.nupkg> --repo ericksonlopezf/dotnet-mapper
   ```
-- **Strong Name Signing**: Assemblies are signed with `EricksonLopez.snk` when the `SNK_KEY` CI secret is provided. The private key is stored only as a base64-encoded GitHub secret and decoded ephemerally at build time.
+- **Dual Strong Name Signing**: Local/PR builds use `<PublicSign>true</PublicSign>` with `EricksonLopez.pub.snk`; CI workflows restore `EricksonLopez.snk` from `${{ secrets.SNK_KEY }}` (`PublicSign=false`) ephemerally and shred it after build/pack.
+- **MSBuild Vulnerability Auditing**: `Directory.Build.props` enforces `<NuGetAudit>true</NuGetAudit>`, `<NuGetAuditMode>all</NuGetAuditMode>`, and `<NuGetAuditLevel>low</NuGetAuditLevel>`.
 - **Automated Dependency Monitoring**: Dependabot continuously monitors NuGet dependencies and GitHub Actions workflows.
 
 ---
 
 ## Known Security Boundaries
 
-`EricksonLopez.Mapper` is a **compile-time code generation ecosystem**. It emits clean, inspectable C# code during compilation and performs no runtime reflection, no network requests, and no dynamic code generation.
+`EricksonLopez.Mapper` core and compile-time source-generated mappers emit clean, inspectable C# code during compilation and perform no runtime reflection, no network requests, and no dynamic code generation (`EricksonLopez.Mapper.Mapster` is an opt-in compatibility adapter that relies on Mapster's runtime reflection and carries `[RequiresUnreferencedCode]` / `[RequiresDynamicCode]`).
 
 Security boundaries outside the scope of this library:
 - **Input Validation**: Generated mapping code copies values between object graphs without domain sanitization. Input validation is the responsibility of your application domain or validator layers.

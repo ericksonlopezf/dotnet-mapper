@@ -1,7 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,10 +8,6 @@ using EricksonLopez.Mapper.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
-using Microsoft.CodeAnalysis.CSharp.Testing;
-using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Testing;
-
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
 
@@ -21,46 +15,40 @@ namespace EricksonLopez.Mapper.Analyzers.Tests;
 
 public class MapNullFallbackCodeFixProviderTests
 {
+    private static DiagnosticDescriptor CreateNullabilityDescriptor()
+        => CodeFixTestHelper.CreateDescriptor("ELM004", "Nullability mismatch for '{0}': cannot assign '{1}' to '{2}'");
+
+    private static DiagnosticDescriptor CreateMalformedDescriptor()
+        => CodeFixTestHelper.CreateDescriptor("ELM004", "Nullability mismatch without quotes");
+
     [Fact]
-    public async Task RegisterCodeFixesAsync_WhenNullabilityMismatch_ShouldAddMapNullFallbackAttribute()
+    public async Task RegisterCodeFixesAsync_WhenRealGeneratorEmitsELM004_ShouldAddSafeFallbackAndCompileCleanly()
     {
-        var testCode = @"
+        var source = @"
+using EricksonLopez.Mapper;
+
 namespace TestNamespace;
 
 public class Source { public string? NullableProp { get; set; } }
-public class Dest { public string NullableProp { get; set; } }
+public class Dest { public string NullableProp { get; set; } = string.Empty; }
 
+[Mapper]
 public partial class MyMapper
 {
-    public partial Dest {|#0:Map|}(Source source);
-}
-";
-
-        var fixedCode = @"
-namespace TestNamespace;
-
-public class Source { public string? NullableProp { get; set; } }
-public class Dest { public string NullableProp { get; set; } }
-
-public partial class MyMapper
-{
-    [EricksonLopez.Mapper.MapNullFallback(""NullableProp"", ""default!"")]
     public partial Dest Map(Source source);
 }
 ";
-        var expected = new DiagnosticResult("ELM004", DiagnosticSeverity.Error)
-            .WithLocation(0)
-            .WithArguments("NullableProp", "string?", "string");
+        var (actions, updatedText, postFixErrors) = await CodeFixTestHelper.RunRealGeneratorCodeFixAsync(
+            new MapNullFallbackCodeFixProvider(),
+            source,
+            "ELM004");
 
-        var test = new CSharpCodeFixTest<MockELM004Analyzer, MapNullFallbackCodeFixProvider, DefaultVerifier>
-        {
-            TestCode = testCode.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
-            FixedCode = fixedCode.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
-            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
-            CompilerDiagnostics = CompilerDiagnostics.None
-        };
-        test.ExpectedDiagnostics.Add(expected);
-        await test.RunAsync();
+        actions.Should().ContainSingle();
+        actions[0].Title.Should().Be("Add [MapNullFallback(\"NullableProp\", \"string.Empty\")]");
+        actions[0].EquivalenceKey.Should().Be("MapNullFallback_NullableProp");
+        updatedText.Should().Contain("[MapNullFallback(\"NullableProp\", \"string.Empty\")]");
+        updatedText.Should().NotContain("default!");
+        postFixErrors.Should().BeEmpty();
     }
 
     [Fact]
@@ -78,7 +66,7 @@ public partial class MyMapper
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
             sourceText: "namespace TestNamespace; public class MyClass { }",
-            descriptor: MockELM004Analyzer.NullabilityMismatch,
+            descriptor: CreateNullabilityDescriptor(),
             span: new TextSpan(25, 7),
             messageArgs: new object[] { "NullableProp", "string?", "string" });
 
@@ -92,7 +80,7 @@ public partial class MyMapper
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
             sourceText: "namespace TestNamespace; public partial class MyMapper { public partial void Map(); }",
-            descriptor: MockELM004Analyzer.MalformedNullabilityMismatch,
+            descriptor: CreateMalformedDescriptor(),
             span: new TextSpan(77, 3));
 
         actions.Should().BeEmpty();
@@ -102,15 +90,18 @@ public partial class MyMapper
     public async Task RegisterCodeFixesAsync_WhenValidDiagnostic_RegistersExpectedCodeAction()
     {
         var provider = new MapNullFallbackCodeFixProvider();
+        string source = "namespace TestNamespace; public class Source { public string? NullableProp { get; set; } } public class Dest { public string NullableProp { get; set; } = string.Empty; } public partial class MyMapper { public partial Dest Map(Source s); }";
+        int mapIndex = source.IndexOf("Map(Source", StringComparison.Ordinal);
+
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
-            sourceText: "namespace TestNamespace; public partial class MyMapper { public partial void Map(); }",
-            descriptor: MockELM004Analyzer.NullabilityMismatch,
-            span: new TextSpan(77, 3),
+            sourceText: source,
+            descriptor: CreateNullabilityDescriptor(),
+            span: new TextSpan(mapIndex, 3),
             messageArgs: new object[] { "NullableProp", "string?", "string" });
 
         actions.Should().ContainSingle();
-        actions[0].Title.Should().Be("Add [MapNullFallback(\"NullableProp\", \"default!\")]");
+        actions[0].Title.Should().Be("Add [MapNullFallback(\"NullableProp\", \"string.Empty\")]");
         actions[0].EquivalenceKey.Should().Be("MapNullFallback_NullableProp");
     }
 
@@ -123,11 +114,14 @@ public partial class MyMapper
     {
         var provider = new MapNullFallbackCodeFixProvider();
         var customDescriptor = new DiagnosticDescriptor("ELM004", "Title", message, "Category", DiagnosticSeverity.Error, true);
+        string source = "namespace TestNamespace; public class Source {} public class Dest { public string Prop { get; set; } = string.Empty; } public partial class MyMapper { public partial Dest Map(Source s); }";
+        int mapIndex = source.IndexOf("Map(Source", StringComparison.Ordinal);
+
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
-            sourceText: "namespace TestNamespace; public partial class MyMapper { public partial void Map(); }",
+            sourceText: source,
             descriptor: customDescriptor,
-            span: new TextSpan(77, 3));
+            span: new TextSpan(mapIndex, 3));
 
         actions.Should().BeEmpty();
     }
@@ -137,14 +131,17 @@ public partial class MyMapper
     {
         var provider = new MapNullFallbackCodeFixProvider();
         var customDescriptor = new DiagnosticDescriptor("ELM004", "Title", "a'Prop'b", "Category", DiagnosticSeverity.Error, true);
+        string source = "namespace TestNamespace; public class Source {} public class Dest { public string Prop { get; set; } = string.Empty; } public partial class MyMapper { public partial Dest Map(Source s); }";
+        int mapIndex = source.IndexOf("Map(Source", StringComparison.Ordinal);
+
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
-            sourceText: "namespace TestNamespace; public partial class MyMapper { public partial void Map(); }",
+            sourceText: source,
             descriptor: customDescriptor,
-            span: new TextSpan(77, 3));
+            span: new TextSpan(mapIndex, 3));
 
         actions.Should().ContainSingle();
-        actions[0].Title.Should().Be("Add [MapNullFallback(\"Prop\", \"default!\")]");
+        actions[0].Title.Should().Be("Add [MapNullFallback(\"Prop\", \"string.Empty\")]");
     }
 
     [Fact]
@@ -154,7 +151,7 @@ public partial class MyMapper
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
             sourceText: "namespace TestNamespace; public partial class MyMapper { private int _field; }",
-            descriptor: MockELM004Analyzer.NullabilityMismatch,
+            descriptor: CreateNullabilityDescriptor(),
             span: new TextSpan(68, 6),
             messageArgs: "NullableProperty");
 
@@ -162,20 +159,22 @@ public partial class MyMapper
     }
 
     [Fact]
-    public async Task CodeAction_WhenInvoked_ShouldAddMapNullFallbackAttributeWithCorrectArguments()
+    public async Task CodeAction_WhenInvoked_ShouldAddMapNullFallbackAttributeWithTypeAppropriateFallback()
     {
         var provider = new MapNullFallbackCodeFixProvider();
-        string sourceText = "namespace TestNamespace; public partial class MyMapper { public partial void Map(); }";
+        string sourceText = "namespace TestNamespace; public class Source { public string? Name { get; set; } } public class Dest { public string Name { get; set; } = string.Empty; } public partial class MyMapper { public partial Dest Map(Source s); }";
+        int mapIndex = sourceText.IndexOf("Map(Source", StringComparison.Ordinal);
+
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
             sourceText: sourceText,
-            descriptor: MockELM004Analyzer.NullabilityMismatch,
-            span: new TextSpan(77, 3),
+            descriptor: CreateNullabilityDescriptor(),
+            span: new TextSpan(mapIndex, 3),
             messageArgs: new object[] { "Name", "string?", "string" });
 
         actions.Should().ContainSingle();
         var action = actions[0];
-        action.Title.Should().Be("Add [MapNullFallback(\"Name\", \"default!\")]");
+        action.Title.Should().Be("Add [MapNullFallback(\"Name\", \"string.Empty\")]");
         action.EquivalenceKey.Should().Be("MapNullFallback_Name");
 
         var operations = await action.GetOperationsAsync(CancellationToken.None);
@@ -184,16 +183,6 @@ public partial class MyMapper
 
         var changedDoc = applyChanges!.ChangedSolution.Projects.SelectMany(p => p.Documents).First();
         var text = await changedDoc.GetTextAsync();
-        text.ToString().Should().Contain("[EricksonLopez.Mapper.MapNullFallback(\"Name\", \"default!\")]");
+        text.ToString().Should().Contain("[EricksonLopez.Mapper.MapNullFallback(\"Name\", \"string.Empty\")]");
     }
 }
-
-
-
-
-
-
-
-
-
-

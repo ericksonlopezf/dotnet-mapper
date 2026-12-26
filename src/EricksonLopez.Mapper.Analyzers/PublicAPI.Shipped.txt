@@ -1,0 +1,38 @@
+#nullable enable
+EricksonLopez.Mapper.Analyzers.AddPartialMappingMethodCodeFixProvider
+EricksonLopez.Mapper.Analyzers.AddPartialMappingMethodCodeFixProvider.AddPartialMappingMethodCodeFixProvider() -> void
+override sealed EricksonLopez.Mapper.Analyzers.AddPartialMappingMethodCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.Mapper.Analyzers.AddPartialMappingMethodCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+override sealed EricksonLopez.Mapper.Analyzers.AddPartialMappingMethodCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+EricksonLopez.Mapper.Analyzers.MakePartialCodeFixProvider
+override sealed EricksonLopez.Mapper.Analyzers.MakePartialCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.Mapper.Analyzers.MakePartialCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+EricksonLopez.Mapper.Analyzers.MakePartialCodeFixProvider.MakePartialCodeFixProvider() -> void
+override sealed EricksonLopez.Mapper.Analyzers.MakePartialCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+EricksonLopez.Mapper.Analyzers.MapFactoryCodeFixProvider
+override sealed EricksonLopez.Mapper.Analyzers.MapFactoryCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.Mapper.Analyzers.MapFactoryCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+EricksonLopez.Mapper.Analyzers.MapFactoryCodeFixProvider.MapFactoryCodeFixProvider() -> void
+override sealed EricksonLopez.Mapper.Analyzers.MapFactoryCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+EricksonLopez.Mapper.Analyzers.MapIgnoreCodeFixProvider
+override sealed EricksonLopez.Mapper.Analyzers.MapIgnoreCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.Mapper.Analyzers.MapIgnoreCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+EricksonLopez.Mapper.Analyzers.MapIgnoreCodeFixProvider.MapIgnoreCodeFixProvider() -> void
+override sealed EricksonLopez.Mapper.Analyzers.MapIgnoreCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+EricksonLopez.Mapper.Analyzers.MapNullFallbackCodeFixProvider
+override sealed EricksonLopez.Mapper.Analyzers.MapNullFallbackCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.Mapper.Analyzers.MapNullFallbackCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+EricksonLopez.Mapper.Analyzers.MapNullFallbackCodeFixProvider.MapNullFallbackCodeFixProvider() -> void
+override sealed EricksonLopez.Mapper.Analyzers.MapNullFallbackCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+EricksonLopez.Mapper.Analyzers.MapPropertyCodeFixProvider
+override sealed EricksonLopez.Mapper.Analyzers.MapPropertyCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.Mapper.Analyzers.MapPropertyCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+EricksonLopez.Mapper.Analyzers.MapPropertyCodeFixProvider.MapPropertyCodeFixProvider() -> void
+override sealed EricksonLopez.Mapper.Analyzers.MapPropertyCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+EricksonLopez.Mapper.Analyzers.MapperAnalyzer
+override EricksonLopez.Mapper.Analyzers.MapperAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+EricksonLopez.Mapper.Analyzers.MapperAnalyzer.MapperAnalyzer() -> void
+static readonly EricksonLopez.Mapper.Analyzers.MapperAnalyzer.MustBePartial -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
+override EricksonLopez.Mapper.Analyzers.MapperAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+static readonly EricksonLopez.Mapper.Analyzers.MapperAnalyzer.UsesDynamic -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
+static readonly EricksonLopez.Mapper.Analyzers.MapperAnalyzer.UsesReflection -> Microsoft.CodeAnalysis.DiagnosticDescriptor!

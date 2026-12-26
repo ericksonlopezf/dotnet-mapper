@@ -109,10 +109,10 @@ public partial class InterfaceNoDerivedMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "InterfaceNoDerivedMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().NotContain(d => d.Id == "ELM012");
+        result!.Diagnostics.Diagnostics.Should().NotContain(d => d.Id == "ELM012");
     }
 
     [Fact]
@@ -156,6 +156,8 @@ public class ValidConverter : EricksonLopez.Mapper.IConverter<SourceClass, Targe
 [EricksonLopez.Mapper.Mapper]
 public partial class ConverterDirectMapper
 {
+    private readonly ValidConverter _myConverterField = new();
+
     [EricksonLopez.Mapper.UseConverter(typeof(ValidConverter))]
     public partial TargetClass MapWithClass(SourceClass source);
 
@@ -322,10 +324,10 @@ public partial class SingleGenericConverterMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "SingleGenericConverterMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().Contain(d => d.Id == "ELM013");
+        result!.Diagnostics.Diagnostics.Should().Contain(d => d.Id == "ELM013");
     }
 
     [Fact]
@@ -445,33 +447,14 @@ public partial class IgnoreDirectMapper
     }
 
     [Fact]
-    public void EmitTypeMapping_WhenErrorDiagnostic_ShouldNotInvokeAddSource()
+    public void EmitTypeMapping_WhenMethodCalled_ShouldInvokeAddSource()
     {
-        var diag = new Models.DiagnosticInfo("ELM001", "Error", "Error msg", "Category", (int)DiagnosticSeverity.Error, true, "File.cs", 1, 1, EquatableArray<string>.Empty);
         var method = new Models.MethodMapping("Map", new Models.TypeReference("global::TestNs.Source", false), new Models.TypeReference("global::TestNs.Dest", false), new Models.ConstructionStrategy.ObjectInitializer(), EquatableArray<Models.MemberMapping>.Empty, true, EquatableArray<Models.DerivedTypeMapping>.Empty);
-        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, new[] { method }.AsEquatableArray(), new[] { diag }.AsEquatableArray());
+        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, new[] { method }.AsEquatableArray());
 
         bool addSourceCalled = false;
         MapperGenerator.EmitTypeMapping(
             mapping,
-            _ => { },
-            (_, _) => { addSourceCalled = true; },
-            CancellationToken.None);
-
-        addSourceCalled.Should().BeFalse();
-    }
-
-    [Fact]
-    public void EmitTypeMapping_WhenWarningDiagnostic_ShouldInvokeAddSource()
-    {
-        var diag = new Models.DiagnosticInfo("ELM009", "Warning", "Warning msg", "Category", (int)DiagnosticSeverity.Warning, true, "File.cs", 1, 1, EquatableArray<string>.Empty);
-        var method = new Models.MethodMapping("Map", new Models.TypeReference("global::TestNs.Source", false), new Models.TypeReference("global::TestNs.Dest", false), new Models.ConstructionStrategy.ObjectInitializer(), EquatableArray<Models.MemberMapping>.Empty, true, EquatableArray<Models.DerivedTypeMapping>.Empty);
-        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, new[] { method }.AsEquatableArray(), new[] { diag }.AsEquatableArray());
-
-        bool addSourceCalled = false;
-        MapperGenerator.EmitTypeMapping(
-            mapping,
-            _ => { },
             (_, _) => { addSourceCalled = true; },
             CancellationToken.None);
 
@@ -540,10 +523,10 @@ public partial class InterfaceNoPolyMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "InterfaceNoPolyMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().NotContain(d => d.Id == "ELM006");
+        result!.Diagnostics.Diagnostics.Should().NotContain(d => d.Id == "ELM006");
     }
 
     [Fact]
@@ -562,10 +545,10 @@ public partial class NonStrictNestedMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "NonStrictNestedMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().NotContain(d => d.Id == "ELM001");
+        result!.Diagnostics.Diagnostics.Should().NotContain(d => d.Id == "ELM001");
     }
 
     [Fact]
@@ -573,6 +556,7 @@ public partial class NonStrictNestedMapper
     {
         string source = @"
 namespace TestNamespace;
+[EricksonLopez.Mapper.ValueObject]
 public readonly record struct CustomVo(int Id);
 
 public class Source { public int Vo { get; set; } }
@@ -585,11 +569,11 @@ public partial class VoMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "VoMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Where(d => d.DefaultSeverity == (int)DiagnosticSeverity.Error).Should().BeEmpty();
-        var method = result!.Methods[0];
+        result!.Diagnostics.Diagnostics.Where(d => d.DefaultSeverity == (int)DiagnosticSeverity.Error).Should().BeEmpty();
+        var method = result!.Mapping!.Methods[0];
         method.Members.Should().ContainSingle();
         method.Members[0].Strategy.Should().BeOfType<Models.ConversionStrategy.ValueObjectMapping>();
     }
@@ -599,6 +583,7 @@ public partial class VoMapper
     {
         string source = @"
 namespace TestNamespace;
+[EricksonLopez.Mapper.ValueObject]
 public readonly record struct CustomVo(int Id);
 
 public class Source { public CustomVo Vo { get; set; } }
@@ -611,11 +596,11 @@ public partial class VoSourceMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "VoSourceMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Where(d => d.DefaultSeverity == (int)DiagnosticSeverity.Error).Should().BeEmpty();
-        var method = result!.Methods[0];
+        result!.Diagnostics.Diagnostics.Where(d => d.DefaultSeverity == (int)DiagnosticSeverity.Error).Should().BeEmpty();
+        var method = result!.Mapping!.Methods[0];
         method.Members.Should().ContainSingle();
         method.Members[0].Strategy.Should().BeOfType<Models.ConversionStrategy.ValueObjectMapping>();
     }
@@ -643,11 +628,11 @@ public partial class ClassEnumMapper
     [Fact]
     public void EmitTypeMapping_WhenCancelledToken_ShouldThrow()
     {
-        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, EquatableArray<Models.MethodMapping>.Empty, EquatableArray<Models.DiagnosticInfo>.Empty);
+        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, EquatableArray<Models.MethodMapping>.Empty);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Action act = () => MapperGenerator.EmitTypeMapping(mapping, _ => { }, (_, _) => { }, cts.Token);
+        Action act = () => MapperGenerator.EmitTypeMapping(mapping, (_, _) => { }, cts.Token);
         act.Should().Throw<OperationCanceledException>();
     }
 
@@ -690,11 +675,11 @@ public partial class AmbiguousCtorMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "AmbiguousCtorMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().Contain(d => d.Id == "ELM007");
-        result.Methods.Should().BeEmpty();
+        result!.Diagnostics.Diagnostics.Should().Contain(d => d.Id == "ELM007");
+        result.Mapping.Should().BeNull();
     }
 
     [Fact]
@@ -766,10 +751,10 @@ public partial class ExplicitColorMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "ExplicitColorMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().BeEmpty();
+        result!.Diagnostics.Diagnostics.Should().BeEmpty();
     }
 
     [Fact]
@@ -790,10 +775,10 @@ public partial class UnsupportedNestedMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "UnsupportedNestedMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().Contain(d => d.Id == "ELM003");
+        result!.Diagnostics.Diagnostics.Should().Contain(d => d.Id == "ELM003");
     }
 
     [Fact]
@@ -812,10 +797,10 @@ public partial class ClassLevelByValueEnumMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "ClassLevelByValueEnumMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().BeEmpty();
+        result!.Diagnostics.Diagnostics.Should().BeEmpty();
     }
 
     [Fact]
@@ -833,10 +818,10 @@ public partial class AbstractDestMapper
 }
 ";
         var (symbol, compilation) = GeneratorTestHelper.CreateCompilation(source, "AbstractDestMapper");
-        var result = MapperGenerator.ProcessMapperSymbol(symbol, compilation, CancellationToken.None);
+        var result = MapperGenerator.ProcessMapperSymbolResult(symbol, compilation, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result!.Diagnostics.Should().NotContain(d => d.Id == "ELM006");
+        result!.Diagnostics.Diagnostics.Should().NotContain(d => d.Id == "ELM006");
     }
 
     [Fact]
@@ -867,7 +852,7 @@ public partial class PrivateSetterMapper
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        var act = () => MapperGenerator.EmitTypeMapping(typeMapping, _ => { }, (_, _) => { }, cts.Token);
+        var act = () => MapperGenerator.EmitTypeMapping(typeMapping, (_, _) => { }, cts.Token);
         act.Should().Throw<OperationCanceledException>();
     }
 }

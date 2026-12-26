@@ -9,7 +9,6 @@ using Xunit;
 
 namespace EricksonLopez.Mapper.Generator.Tests.Core;
 
-/// <summary>Contains unit tests that verify the value equality and collection semantics of <see cref="EricksonLopez.Mapper.Generator.EquatableArray{T}"/>.</summary>
 [Trait("Category", "FastAst")]
 public class EquatableArrayTests
 {
@@ -65,7 +64,7 @@ public class EquatableArrayTests
     }
 
     [Fact]
-    public void Indexer_ShouldReturnElement()
+    public void Indexer_WhenValidIndex_ShouldReturnElement()
     {
         var array = new EquatableArray<int>(ImmutableArray.Create(10, 20));
         array[0].Should().Be(10);
@@ -73,7 +72,7 @@ public class EquatableArrayTests
     }
 
     [Fact]
-    public void AsImmutableArray_ShouldReturnUnderlyingArray()
+    public void AsImmutableArray_WhenConstructed_ShouldReturnUnderlyingArray()
     {
         var source = ImmutableArray.Create(1, 2, 3);
         var array = new EquatableArray<int>(source);
@@ -228,7 +227,7 @@ public class EquatableArrayTests
     }
 
     [Fact]
-    public void Enumerator_ShouldEnumerateElements()
+    public void Enumerator_WhenIterated_ShouldEnumerateElements()
     {
         // Arrange
         var source = ImmutableArray.Create(1, 2, 3);

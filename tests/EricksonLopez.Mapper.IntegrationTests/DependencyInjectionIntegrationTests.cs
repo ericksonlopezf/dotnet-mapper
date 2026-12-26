@@ -13,11 +13,11 @@ namespace EricksonLopez.Mapper.IntegrationTests;
 public class DependencyInjectionIntegrationTests
 {
     [Fact]
-    public void AddGeneratedMappers_WhenRegisteredInServiceCollection_ShouldRegisterMappersAndConvertersWithCorrectLifetimes()
+    public void AddGeneratedMappers_WhenRegisteredInServiceCollection_ShouldRegisterMappersAndNotTransientConverters()
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddGeneratedMappers();
+        services.AddEricksonLopezMapperIntegrationTestsMappers();
         var provider = services.BuildServiceProvider();
 
         // Act
@@ -34,15 +34,13 @@ public class DependencyInjectionIntegrationTests
         invoiceMapper.Should().NotBeNull();
         animalMapper.Should().NotBeNull();
         profileMapper.Should().NotBeNull();
-        converter.Should().NotBeNull();
+        converter.Should().BeNull("[UseConverter(typeof(T))] is cached statically and not emitted into DI");
 
-        // Validate that mappers resolve as singletons and converters as transient
+        // Validate that mappers resolve as singletons
         var orderMapper2 = provider.GetService<OrderMapper>();
         var animalMapper2 = provider.GetService<AnimalMapper>();
-        var converter2 = provider.GetService<CurrencyConverter>();
 
         orderMapper.Should().BeSameAs(orderMapper2);
         animalMapper.Should().BeSameAs(animalMapper2);
-        converter.Should().NotBeSameAs(converter2);
     }
 }

@@ -21,7 +21,7 @@
 | Core | Nullable → Non-nullable (ELM004 + [MapNullFallback]) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
 | Core | Non-nullable → Nullable | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
 | Core | Numeric widening (byte→int, int→long, etc.) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | Table Stakes | Keep |
-| Core | Numeric narrowing (long→int, double→float) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (cast + ELM015 warning) |
+| Core | Numeric narrowing (long→int, double→float) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (`checked` integer cast + `ELM015`; `decimal -> float/double` emits `ELM025`) |
 | Core | string → string | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | None | Table Stakes | Keep |
 | Core | Guid → string | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
 | Core | string → Guid | Implemented | CORE | P0 | Generator | ✅ | ⚠️ | ✅ | Low | Medium | Keep (ELM016 warning) |
@@ -75,9 +75,10 @@
 | Collections | ImmutableArray<T> | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Medium | High | Keep |
 | Collections | ImmutableList<T> | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
 | Collections | HashSet<T> | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
-| Collections | Dictionary<K,V> | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ⚠️ | Low | Medium | Keep (add capacity) |
+| Collections | Dictionary<K,V> | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep (pre-sized + clones mutable same-type) |
 | Collections | IDictionary / IReadOnlyDictionary targets | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
-| Collections | FrozenSet<T> (.NET 8+) | Implemented | OPTIONAL | P2 | Generator | ✅ | ✅ | ✅ | Low | Low | Keep |
+| Collections | ImmutableHashSet<T> / ImmutableDictionary<K,V> | Implemented | OPTIONAL | P1 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (ADR-019) |
+| Collections | FrozenSet<T> / FrozenDictionary<K,V> | Implemented | OPTIONAL | P1 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (ADR-019) |
 | Collections | ReadOnlySpan<T> source | Implemented | OPTIONAL | P2 | Generator | ✅ | ✅ | ✅ | High | Medium | Keep (ADR-006) |
 | Collections | Memory<T> source | Missing | OPTIONAL | P3 | Generator | ✅ | ✅ | ✅ | High | Low | Defer |
 | Collections | ArrayPool<T> in generated code | Missing | OPTIONAL | P3 | Generator | ✅ | ✅ | ✅ | High | Low | Defer — only for large arrays |
@@ -108,16 +109,14 @@
 
 | Domain | Feature | Status | Classification | Priority | Package | AOT | Reflection | Allocations | Complexity | Competitive Value | Decision |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| DDD | Value Object wrap (Guid → UserId) | Implemented | STRATEGIC | P0 | Generator | ✅ | ✅ | ✅ | Medium | High (unique diff.) | Keep |
-| DDD | Value Object unwrap (UserId → Guid) | Implemented | STRATEGIC | P0 | Generator | ✅ | ✅ | ✅ | Medium | High (unique diff.) | Keep |
-| DDD | [ValueObject] attribute explicit marker | Implemented | STRATEGIC | P0 | Abstractions | ✅ | ✅ | ✅ | Low | High | Keep |
-| DDD | Heuristic VO detection (readonly record struct + Value prop) | Implemented | STRATEGIC | P0 | Generator | ✅ | ✅ | ✅ | Medium | High | Keep |
+| DDD | [ValueObject] explicit opt-in & verified IDomainPrimitive/IStrongId | Implemented | STRATEGIC | P0 | Abstractions + Generator | ✅ | ✅ | ✅ | Medium | High | Keep (ADR-009) |
+| DDD | Heuristic VO detection (unattributed `.Value` prop) | Rejected | REJECTED | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Permanent Reject (ADR-009) |
 | DDD | [MapFactory] — Domain factory method | Implemented | STRATEGIC | P0 | Abstractions + Generator | ✅ | ✅ | ✅ | Medium | High (unique diff.) | Keep |
 | DDD | Private constructor enforcement (ELM002) | Implemented | STRATEGIC | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
 | DDD | Private setter bypass | Rejected | REJECTED | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Permanent Reject (ADR-D02) |
 | DDD | Domain invariants via factory | Implemented | STRATEGIC | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
 | DDD | AggregateRoot / Entity awareness | Rejected | OUT-OF-SCOPE | N/A | N/A | N/A | N/A | N/A | N/A | Low | Mapper stays agnostic |
-| DDD | Result<T> / Option<T> structural awareness | Rejected | OUT-OF-SCOPE | N/A | N/A | N/A | N/A | N/A | N/A | Low (ADR-000) | Permanent Reject |
+| DDD | Result<T> integration (core vs satellite) | Implemented (Satellite) | OPTIONAL | P1 | Result | ✅ | ✅ | ✅ | Low | High | Isolated in `EricksonLopez.Mapper.Result` (ADR-000) |
 
 ---
 
@@ -151,12 +150,16 @@
 | Diagnostics | ELM013 — Invalid converter type (Generator) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (unique ID) |
 | Diagnostics | ELM014 — Enum source value has no dest match | Implemented | STRATEGIC | P0 | Generator | ✅ | ✅ | ✅ | Medium | High | Keep (strict/permissive) |
 | Diagnostics | ELM015 — Narrowing conversion warning | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
-| Diagnostics | ELM016 — string→Enum potential runtime exception | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
-| Diagnostics | Code fix for ELM001 (Add MapIgnore/MapProperty) | Implemented | SUPPORTING | P1 | Analyzers | ✅ | ✅ | ✅ | Medium | High | Keep |
-| Diagnostics | Code fix for ELM004 (Add MapNullFallback) | Implemented | SUPPORTING | P1 | Analyzers | ✅ | ✅ | ✅ | Medium | High | Keep |
-| Diagnostics | Code fix for ELM007 (Add MapFactory) | Implemented | SUPPORTING | P1 | Analyzers | ✅ | ✅ | ✅ | Medium | High | Keep |
-| Diagnostics | Code fix for ELM012 — Make partial | Implemented | SUPPORTING | P0 | Analyzers | ✅ | ✅ | ✅ | Low | High | Keep |
-| Diagnostics | Code fix for MapIgnore (MapIgnoreCodeFixProvider) | Implemented | SUPPORTING | P0 | Analyzers | ✅ | ✅ | ✅ | Low | High | Keep |
+| Diagnostics | ELM016 — string→Enum potential runtime exception | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep (`#pragma` suppressible) |
+| Diagnostics | ELM017 — MapFactory method not found | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
+| Diagnostics | ELM018 — Duplicate MapProperty destination | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
+| Diagnostics | ELM025 — Decimal to floating-point precision loss | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
+| Diagnostics | ELM026 — Invalid expression or identifier (AST guard) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
+| Diagnostics | ELM027 — Unresolvable dotted property path | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
+| Diagnostics | ELM028 — Unsupported mapper declaration / `required` / missing DI | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
+| Diagnostics | ELM029 — Invalid or contradictory attribute usage | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
+| Diagnostics | ELM030 — Temporal precision loss (`DateTimeOffset -> DateTime`) | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
+| Diagnostics | All 6 CodeFixProviders (`ELM001`/`003`/`004`/`007`/`012`) | Implemented | SUPPORTING | P0 | Analyzers | ✅ | ✅ | ✅ | Medium | High | Keep |
 
 ---
 
@@ -170,7 +173,7 @@
 | Generator | EquatableArray<T> for incremental caching | Implemented | CORE | P0 | Generator | ✅ | ⚠️ | ✅ | High | High | Keep |
 | Generator | Deterministic output (OrderBy members) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
 | Generator | Snapshot tests (Verify.SourceGenerators) | Implemented | CORE | P0 | Generator.Tests | ✅ | ✅ | ✅ | Medium | High | Keep |
-| Generator | MapperGenerator.cs modular architecture | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (refactored into 7 modules) |
+| Generator | `MapperGenerator.cs` + `Pipeline/*.cs` 3-stream architecture | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (ADR-002) |
 | Generator | No LINQ in emitted code | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Medium | High | Keep |
 | Generator | #nullable enable in generated files | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
 | Generator | global:: prefix consistency | Implemented | CORE | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep |
@@ -184,8 +187,8 @@
 | Domain | Feature | Status | Classification | Priority | Package | AOT | Reflection | Allocations | Complexity | Competitive Value | Decision |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DI | [GenerateMapperRegistration] assembly attribute | Implemented | STRATEGIC | P1 | Abstractions | ✅ | ✅ | ✅ | Low | High | Keep |
-| DI | Emits AddGeneratedMappers() extension method | Implemented | STRATEGIC | P1 | Generator | ✅ | ✅ | ✅ | Medium | High | Keep |
-| DI | Registers only non-static mappers as Singleton | Implemented | STRATEGIC | P1 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
+| DI | Emits `Add{SanitizedAssemblyName}Mappers()` extension method | Implemented | STRATEGIC | P1 | Generator | ✅ | ✅ | ✅ | Medium | High | Keep (`DI-001`) |
+| DI | Configurable `Lifetime`, `MethodName`, `ClassName`, `IsPublic` | Implemented | STRATEGIC | P1 | Abstractions + Generator | ✅ | ✅ | ✅ | Low | High | Keep (`TryAdd*`) |
 | DI | Core package zero-dependency on M.E.DI | Implemented | CORE | P0 | Mapper | ✅ | ✅ | ✅ | Low | High | Keep |
 | DI | Static mapper support (no DI needed) | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
 | DI | IMapper<T> generic interface | Rejected | REJECTED | N/A | N/A | N/A | N/A | N/A | N/A | Low (ADR-D12) | Permanent Reject |
@@ -197,9 +200,9 @@
 
 | Domain | Feature | Status | Classification | Priority | Package | AOT | Reflection | Allocations | Complexity | Competitive Value | Decision |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| AOT | IsAotCompatible=true in all packages | Implemented | CORE | P0 | All | ✅ | ✅ | ✅ | None | High | Keep |
-| AOT | Zero RequiresDynamicCode in surface | Implemented | CORE | P0 | All | ✅ | ✅ | ✅ | Low | High | Keep |
-| AOT | Zero RequiresUnreferencedCode | Implemented | CORE | P0 | All | ✅ | ✅ | ✅ | Low | High | Keep |
+| AOT | `IsAotCompatible=true` in core & AOT-safe packages (`Mapster` is `false`) | Implemented | CORE | P0 | Core + Satellites | ✅ | ✅ | ✅ | None | High | Keep |
+| AOT | Zero `RequiresDynamicCode` in core & AOT-safe satellites (`Mapster` carries `[RequiresDynamicCode]`) | Implemented | CORE | P0 | Core + Satellites | ✅ | ✅ | ✅ | Low | High | Keep |
+| AOT | Zero `RequiresUnreferencedCode` in core & AOT-safe satellites (`Mapster` carries `[RequiresUnreferencedCode]`) | Implemented | CORE | P0 | Core + Satellites | ✅ | ✅ | ✅ | Low | High | Keep |
 | AOT | AOT smoke test project (PublishAot=true) | Implemented | CORE | P0 | AotTest | ✅ | ✅ | ✅ | Low | High | Keep |
 | AOT | ELM008 — reflection enforcement | Implemented | STRATEGIC | P0 | Analyzers | ✅ | ✅ | ✅ | Medium | High | Keep (expanded coverage) |
 | AOT | ELM009 — dynamic enforcement | Implemented | STRATEGIC | P0 | Analyzers | ✅ | ✅ | ✅ | Medium | High | Keep |
@@ -218,7 +221,7 @@
 | Performance | Zero extra allocations in hot path | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Medium | High | Keep |
 | Performance | Collection capacity pre-sizing | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep |
 | Performance | Dictionary capacity pre-sizing | Implemented | CORE | P1 | Generator | ✅ | ✅ | ✅ | Low | Medium | Keep (implemented with SourceHasCount) |
-| Performance | IConverter instance-per-call | Implemented | SUPPORTING | P1 | Generator | ✅ | ✅ | ⚠️ | Low | Low | Document; offer instance pattern |
+| Performance | Cached `static readonly` `[UseConverter(Type)]` fields | Implemented | CORE | P0 | Generator | ✅ | ✅ | ✅ | Low | High | Keep (`0 B` per-call) |
 | Performance | BenchmarkDotNet benchmarks exist | Implemented | CORE | P0 | Benchmarks | ✅ | ✅ | ✅ | Low | High | Keep |
 | Performance | Benchmark regression gates in CI | Implemented | STRATEGIC | P1 | CI | ✅ | ✅ | ✅ | Medium | High | Keep (.github/workflows/benchmark-regression-gate.yml) |
 | Performance | LINQ in generated code | Rejected | REJECTED | N/A | N/A | N/A | N/A | ❌ | N/A | N/A | Permanent Reject (ADR-007) |

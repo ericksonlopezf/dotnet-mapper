@@ -1,16 +1,42 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
-    <PackageTags>$(CommonPackageTags);mapper;mapping;object-mapper;source-generator;code-generation;compile-time;roslyn;zero-reflection;high-performance;native-aot;aot;dto</PackageTags>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <ExcludeFromStryker>true</ExcludeFromStryker>
+    <Description>High-performance, compile-time object-to-object mapping library for .NET with zero reflection and 100% Native AOT compatibility. Bundles abstractions, Roslyn source generator, and analyzers.</Description>
+    <PackageTags>$(CommonPackageTags);mapper;mapping;object-mapper;zero-allocation;code-generation;reflection-free;source-generator;compile-time;native-aot</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\EricksonLopez.Mapper.Abstractions\EricksonLopez.Mapper.Abstractions.csproj" />
     <ProjectReference Include="..\EricksonLopez.Mapper.Generator\EricksonLopez.Mapper.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="..\EricksonLopez.Mapper.Analyzers\EricksonLopez.Mapper.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+
+  <!-- Package Generator and Analyzers DLLs into analyzers/dotnet/cs/ once at package level,
+       and emit NuGet _._ TFM marker files in lib/<tfm>/ so NuGet dependency groups match without shipping a dummy DLL (fixes NU5128). -->
+  <Target Name="_PackAnalyzersAndGenerators" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="..\EricksonLopez.Mapper.Generator\EricksonLopez.Mapper.Generator.csproj;..\EricksonLopez.Mapper.Analyzers\EricksonLopez.Mapper.Analyzers.csproj"
+             Targets="Build"
+             Condition="'$(NoBuild)' != 'true'"
+             Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="..\EricksonLopez.Mapper.Generator\EricksonLopez.Mapper.Generator.csproj;..\EricksonLopez.Mapper.Analyzers\EricksonLopez.Mapper.Analyzers.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_AnalyzerAssemblyPaths" />
+    </MSBuild>
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Touch Files="$(IntermediateOutputPath)_._" AlwaysCreate="true" />
+    <ItemGroup>
+      <_MetapackageTfm Include="$(TargetFramework)" />
+      <None Include="@(_AnalyzerAssemblyPaths)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+      <None Include="$(IntermediateOutputPath)_._" Pack="true" PackagePath="lib/%(_MetapackageTfm.Identity)/_._" Visible="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>
 

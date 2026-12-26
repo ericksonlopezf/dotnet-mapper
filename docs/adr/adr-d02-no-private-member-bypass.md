@@ -1,17 +1,16 @@
 # ADR-D02: Private Member Bypass Rejected
 
 ## Status
-Rejected
+Rejected (Permanent Non-Goal)
 
 ## Date
-2026-08-13
-
-**Status**: Accepted  
-**Date**: 2026-08-13
+2026-08-13 (Updated: v3.0.0)
 
 ## Decision
 
-EricksonLopez.Mapper will **never** bypass private constructors or private members to instantiate objects.
+EricksonLopez.Mapper will **never** bypass private constructors or private members to instantiate objects or mutate state (including via `[UnsafeAccessor]`, which is blocked by `ELM008`).
+
+See [ADR-000](adr-000-non-goals-and-rejections.md) for the master non-goals index.
 
 ## Rationale
 

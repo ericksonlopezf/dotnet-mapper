@@ -1,156 +1,31 @@
-# Best Practices Guide
+# Best Practices: `EricksonLopez.Mapper`
 
-This guide details recommended engineering practices, design patterns, and anti-patterns when building and maintaining applications using `EricksonLopez.Mapper`.
-
----
-
-## 1. Always Keep StrictMapping Enabled in Production
-
-`StrictMapping = true` (the default) causes the compiler to fail with **`ELM001`** whenever a destination property has no source mapping.
-
-```csharp
-// ✅ RECOMMENDED: Strict mapping prevents silent data loss
-[Mapper(StrictMapping = true)]
-public partial class OrderMapper
-{
-    public partial OrderDto Map(Order source);
-}
-```
-
-*Only disable strict mapping for third-party or legacy models where models are out of your control.*
+> Canonical engineering guidelines for designing reflection-free, Native AOT-safe object mapping layers with `EricksonLopez.Mapper`.
 
 ---
 
-## 2. Use `nameof()` for Attribute Arguments
+## 1. Keep Domain Entities Pure (`Clean Architecture`)
+- Define `[Mapper]` classes and interfaces exclusively in the **Application**, **Infrastructure**, or **Presentation** layer.
+- Never reference `EricksonLopez.Mapper` attributes inside your `Domain` assembly; use `[MapFactory]`, `[MapProperty]`, and `[MapIgnoreSource]` on the mapper side instead.
 
-Avoid magic string literals that break during refactoring:
+## 2. Prefer Strict Mode & Explicit Refactoring-Safe Identifiers
+- Keep `StrictMapping = true` (default) across all domain and public API boundaries so missing destination bindings fail compilation (`ELM001`) rather than drifting silently at runtime.
+- Use `nameof(...)` inside `[MapProperty]`, `[MapIgnore]`, `[MapIgnoreSource]`, `[MapValue]`, `[MapNullFallback]`, `[MapFactory]`, and `[UseConverter(nameof(_field))]`.
 
-```csharp
-// ❌ AVOID: Magic strings
-[MapProperty("CustomerName", "ClientName")]
+## 3. Choose the Right Mapper Form & DI Lifetime
+- **Stateless Mappers**: Prefer `static partial class` mappers when no DI dependencies are needed (`0 B` DI lookup overhead, direct method group usage in LINQ and `Result.Map`).
+- **Instance / Interface Mappers**: Use `[assembly: GenerateMapperRegistration]` for `Add{SanitizedAssemblyName}Mappers()`. Match `MapperServiceLifetime` (`Singleton`, `Scoped`, `Transient`) to any injected `IConverter` dependencies to prevent captive dependencies.
 
-// ✅ RECOMMENDED: Refactoring-safe identifiers
-[MapProperty(nameof(Order.CustomerName), nameof(OrderDto.ClientName))]
-[MapIgnore(nameof(OrderDto.InternalTrackingCode))]
-```
+## 4. Materialize Database Queries Before Mapping (`ADR-D11`)
+- `EricksonLopez.Mapper` runs strictly in memory (`0` `IQueryable` expression translation). Materialize rows first (e.g., `.AsNoTracking().ToListAsync(ct)`), then map in memory.
 
----
-
-## 3. Prefer `[MapNullFallback]` over Custom Converters for Defaults
-
-For nullable primitive values with known fallbacks, `[MapNullFallback]` generates minimal inlined null-coalescing expressions:
-
-```csharp
-// ✅ RECOMMENDED: Minimal, inlined code
-[MapNullFallback(nameof(ProductDto.Price), "0m")]
-public partial ProductDto Map(Product source);
-
-// ❌ AVOID: Heavy IConverter class for a simple default
-public class DecimalFallbackConverter : IConverter<decimal?, decimal>
-{
-    public decimal Convert(decimal? source) => source ?? 0m;
-}
-```
+## 5. Pair Mappers with Source-Generated JSON (`JsonSerializerContext`)
+- For Native AOT (`<PublishAot>true</PublishAot>`), map to immutable `sealed record` DTOs and serialize with a `System.Text.Json.Serialization.JsonSerializerContext`.
+- Avoid `EricksonLopez.Mapper.Mapster` in Native AOT targets (`IsAotCompatible=false`, `IL2026`/`IL3050`).
 
 ---
 
-## 4. Co-Locate Nested Mappers in the Same Class
-
-When mapping complex hierarchies, define child mapping methods in the same partial mapper class:
-
-```csharp
-// ✅ RECOMMENDED: Generator automatically links MapAddress and MapLineItem
-[Mapper]
-public partial class OrderMapper
-{
-    public partial OrderDto MapOrder(Order source);
-    public partial AddressDto MapAddress(Address source);
-    public partial LineItemDto MapLineItem(LineItem source);
-}
-```
-
----
-
-## 5. Explicitly Cover All Derived Types in Polymorphic Mappers
-
-Ensure every concrete subtype is registered with `[MapDerivedType]` to prevent runtime fallback exceptions:
-
-```csharp
-[Mapper]
-public partial class PaymentMapper
-{
-    [MapDerivedType(typeof(CreditCardPayment), typeof(CreditCardPaymentDto))]
-    [MapDerivedType(typeof(PayPalPayment), typeof(PayPalPaymentDto))]
-    [MapDerivedType(typeof(CryptoPayment), typeof(CryptoPaymentDto))]
-    public partial PaymentDto Map(Payment source);
-
-    public partial CreditCardPaymentDto MapCredit(CreditCardPayment source);
-    public partial PayPalPaymentDto MapPayPal(PayPalPayment source);
-    public partial CryptoPaymentDto MapCrypto(CryptoPayment source);
-}
-```
-
----
-
-## 6. Use Static Mappers for High-Throughput & LINQ Pipelines
-
-Static mappers eliminate instantiation overhead and enable method group delegate caching:
-
-```csharp
-[Mapper]
-public static partial class FastMetricMapper
-{
-    public static partial MetricDto Map(Metric source);
-}
-
-// Zero-allocation parallel pipeline:
-var dtos = metrics.AsParallel().Select(FastMetricMapper.Map).ToList();
-```
-
----
-
-## 7. Keep `IConverter<TSource, TDestination>` Pure & Stateless
-
-Converters must be idempotent, thread-safe, and free of I/O side effects:
-
-```csharp
-// ✅ RECOMMENDED: Pure functional transformation
-public class HexStringToBytesConverter : IConverter<string, byte[]>
-{
-    public byte[] Convert(string source) => Convert.FromHexString(source);
-}
-```
-
----
-
-## 8. Mark DDD Value Objects Explicitly with `[ValueObject]`
-
-Explicitly marking value objects documents intent and ensures predictable wrap/unwrap code synthesis:
-
-```csharp
-[ValueObject]
-public readonly record struct OrderId(Guid Value);
-```
-
----
-
-## 9. Maintain Strict Architectural Layering
-
-| Application Layer | Allowed Mapping Direction | Prohibited Mapping Direction |
-|---|---|---|
-| **Presentation / API** | `HttpRequestDto → Command` | `DomainEntity → HttpResponseDto` (bypass) |
-| **Application** | `DomainEntity → ResponseDto` | Domain entities referencing DTO types |
-| **Infrastructure** | `PersistenceModel ↔ DomainEntity` | DTOs referencing database entities directly |
-
----
-
-## 10. Split Large Mappers by Bounded Context / Feature
-
-Avoid massive god-mappers containing hundreds of unrelated methods. Group mapper classes per domain slice or aggregate.
-
----
-
-## 11. Run Continuous Performance & Mutation Regression Gates
-
-- Run `pwsh ./run-stryker.ps1` before submitting pull requests to ensure assertion quality.
-- Verify benchmarks locally with `dotnet run -c Release --project benchmarks/EricksonLopez.Mapper.Benchmarks` whenever modifying generator logic.
+## Related Documentation
+- [Architecture & AST Diagrams](architecture.md)
+- [Cookbook](cookbook.md)
+- [Diagnostic Rules Reference](rules/index.md)

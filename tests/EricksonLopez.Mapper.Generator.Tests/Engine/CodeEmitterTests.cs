@@ -105,7 +105,7 @@ public class CodeEmitterTests
             .Build();
 
         var code = CodeEmitter.GenerateSourceCode(typeMapping);
-        code.Should().Contain("Field = \"CustomStaticVal\"");
+        code.Should().Contain("Field = (\"CustomStaticVal\")");
     }
 
     [Fact]
@@ -191,9 +191,15 @@ public class CodeEmitterTests
             .Build();
 
         var code = CodeEmitter.GenerateSourceCode(typeMapping);
-        code.Should().Contain("global::System.Collections.Generic.List<long>? _col1 = null;");
+        code.Should().Contain("global::System.Collections.Generic.List<long> _col1;");
+        code.Should().Contain("_col1 = new global::System.Collections.Generic.List<long>(source.Count);");
+        code.Should().Contain("_col1 = new global::System.Collections.Generic.List<long>();");
         code.Should().Contain("return _col1;");
-        code.Should().Contain("        }" + Environment.NewLine + Environment.NewLine + "        public partial List<long> MapCollection2");
+        code.Should().Contain(
+            "        }" + Environment.NewLine + Environment.NewLine +
+            "        [global::System.CodeDom.Compiler.GeneratedCode(\"EricksonLopez.Mapper.Generator\", \"3.0.0\")]" + Environment.NewLine +
+            "        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]" + Environment.NewLine +
+            "        public partial List<long> MapCollection2");
     }
 
     [Fact]
@@ -250,8 +256,8 @@ public class CodeEmitterTests
             .Build();
 
         var code = CodeEmitter.GenerateSourceCode(typeMapping);
-        code.Should().Contain("var converter = new MyConverter();");
-        code.Should().Contain("return converter.Convert(source);");
+        code.Should().Contain("private static readonly MyConverter __converter_1 = new MyConverter();");
+        code.Should().Contain("return __converter_1.Convert(source);");
     }
 
     [Fact]
@@ -368,12 +374,17 @@ public class CodeEmitterTests
 
         var code = CodeEmitter.GenerateSourceCode(typeMapping);
         code.Should().Contain("DestItem[] _col1 = global::System.Array.Empty<DestItem>();");
-        code.Should().Contain("global::System.Collections.Immutable.ImmutableArray<int> _col2 = global::System.Collections.Immutable.ImmutableArray<int>.Empty;");
-        code.Should().Contain("global::System.Collections.Immutable.ImmutableList<int> _col3 = global::System.Collections.Immutable.ImmutableList<int>.Empty;");
-        code.Should().Contain("global::System.Collections.Frozen.FrozenSet<int>? _col4 = null;");
-        code.Should().Contain("global::System.Collections.Generic.HashSet<int>? _col5 = null;");
-        code.Should().Contain("global::System.Collections.Generic.List<int>? _col6 = null;");
-        code.Should().Contain("global::System.Collections.Generic.Dictionary<string, int>? _dict7 = null;");
+        code.Should().Contain("global::System.Collections.Immutable.ImmutableArray<int> _col2;");
+        code.Should().Contain("global::System.Collections.Immutable.ImmutableList<int> _col3;");
+        code.Should().Contain("global::System.Collections.Frozen.FrozenSet<int> _col4;");
+        code.Should().Contain("global::System.Collections.Generic.HashSet<int> _col5;");
+        code.Should().Contain("global::System.Collections.Generic.List<int> _col6;");
+        code.Should().Contain("global::System.Collections.Generic.Dictionary<string, int> _dict7;");
+        code.Should().Contain("_col2 = global::System.Collections.Immutable.ImmutableArray<int>.Empty;");
+        code.Should().Contain("_col3 = global::System.Collections.Immutable.ImmutableList<int>.Empty;");
+        code.Should().Contain("_col4 = global::System.Collections.Frozen.FrozenSet<int>.Empty;");
+        code.Should().Contain("_col5 = new global::System.Collections.Generic.HashSet<int>();");
+        code.Should().Contain("_col6 = new global::System.Collections.Generic.List<int>();");
     }
 
     [Fact]
@@ -458,7 +469,7 @@ public class CodeEmitterTests
             .Build();
 
         var code = CodeEmitter.GenerateSourceCode(typeMapping);
-        code.Should().Contain("var target = Dest.Create(42)");
+        code.Should().Contain("var target = Dest.Create((42))");
     }
 
     [Fact]
@@ -546,7 +557,7 @@ public class CodeEmitterTests
     [Fact]
     public void GenerateSourceCode_WhenEmptyNamespace_ShouldEmitClassWithoutNamespaceWrapper()
     {
-        // FIX-F (GEN-009): Before this fix, an empty namespace produced invalid C# 'namespace  { }'
+        // Before this fix, an empty namespace produced invalid C# 'namespace  { }'
         // or the underscore fallback 'namespace _ { }'. Now we correctly omit the namespace wrapper
         // entirely, placing the class in the global namespace — which is valid C#.
         var method = TestDataBuilders.CreateMethod("Map")

@@ -1,53 +1,32 @@
 # ADR-015: Build-Time and Runtime Performance Budgets
 
 ## Status
-Accepted
+Accepted (Updated for v3.0.0)
 
 ## Date
-2026-08-13
+2026-08-13 (Updated: 2026-12-10)
 
-**Status**: Accepted
-**Date**: 2026-08-13
 **Deciders**: EricksonLopez.Mapper Architecture Team
 
 ## Context
 
-Source generators shift computation from runtime to compile time. This benefits runtime performance but can bloat the build process and IDE responsiveness if the generator is not carefully optimized. Both budgets must be explicitly defined and enforced.
+Compile-time code generation must avoid both build-time bottlenecks (quadratic cycle checks, cache invalidation on comments) and parasitic runtime allocations (boxing generics, per-call converter allocations, discarded collection builders, or `Enum.ToString()` heap strings).
 
 ## Decision
 
-Two independent performance budgets are established:
+### 1. Runtime Budget (`0` Parasitic Allocations)
+- **Cached `[UseConverter(typeof(T))]` Instances**: Emitted as `private static readonly` fields on the generated mapper class so repeated calls incur **0 B** converter allocation.
+- **Zero-Allocation `Enum -> string`**: Non-flags enums emit exhaustive `switch` expressions returning compile-time `nameof(...)` string literals (**0 B** heap allocation), falling back to `.ToString()` only for `[Flags]` or undefined values.
+- **Zero-Boxing `DomainPrimitives`**: `DomainPrimitiveToValueConverter`, `StrongIdToValueConverter`, `ValueToDomainPrimitiveConverter`, and `ValueToStrongIdConverter` guard nulls with `if (default(T) is null && source is null)` — emitting **zero `box !0`** IL instructions for struct IDs like `Guid` or `int`.
+- **Zero Discarded Collection Builders**: Non-nullable `List<T>`, `HashSet<T>`, and `Dictionary<K,V>` targets never pre-allocate a discarded `new List<T>()` before reassignment.
+- **Zero `IL2026`/`IL3050` Warnings** in core packages under Native AOT and Full Trimming.
 
-### Runtime Budget
-
-| Metric | Target |
-|---|---|
-| Temporary allocations per mapping | **0** (beyond the destination object itself) |
-| Overhead vs. hand-written code | **< 1 ns** (statistically indistinguishable — verified by BenchmarkDotNet) |
-| NativeAOT IL2026/IL3050 warnings | **0** |
-
-Enforced by: BenchmarkDotNet benchmarks (`benchmarks.yml`, `weekly-benchmarks.yml`) and the `aot-smoke-test.yml` CI gate.
-
-### Compiler / IDE Budget
-
-| Metric | Target |
-|---|---|
-| Generator incremental re-run cost | Triggered **only** when semantic meaning of a mapping changes |
-| Generator cold-run time | **< 50 ms** per complex mapping graph (incremental warmup) |
-| Generated source size | Minimized — sub-methods reused rather than inlined for repeated patterns |
-
-Enforced by: `IIncrementalGenerator` + `EquatableArray<T>` model equality (ADR-002), which prevents unnecessary downstream re-execution.
-
-## Alternatives Considered
-
-- **Ignoring compile-time performance:** Leads to a degraded IDE experience in Visual Studio/Rider when large solutions have many mapper classes. Rejected.
-- **Trading runtime performance for generator simplicity (LINQ in emitted code):** Rejected for the runtime budget. See ADR-006.
+### 2. Compiler / IDE Budget
+- **3-Stream Incremental Cache Isolation**: Comment/whitespace edits above a mapper leave `CodeGenerationModel` `Cached`/`Unchanged` ([ADR-002](adr-002-incremental-generator-stability.md)).
+- **$O(V + E)$ `CycleDetector`**: Linear-time DFS cycle detection with `HashSet<string>` color marking (< 10 ms even on depth-30 diamond DAGs).
 
 ## Consequences
 
 ### Positive
-- A lightweight, professional tool that scales to enterprise solutions with hundreds of mapper classes.
-- Runtime performance is equivalent to hand-written code — verifiable by any consumer with BenchmarkDotNet.
-
-### Negative
-- The Roslyn incremental pipeline requires significant investment to optimize correctly (see ADR-002).
+- Zero avoidable heap allocations in emitted mapping paths and satellite converters.
+- Predictable sub-10 ms graph cycle checks on deep enterprise DTO hierarchies.

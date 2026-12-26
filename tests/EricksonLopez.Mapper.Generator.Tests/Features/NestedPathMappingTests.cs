@@ -29,7 +29,7 @@ public partial class OrderMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("City = source.Customer?.Address?.City");
+        output.Should().Contain("City = source.Customer.Address.City");
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public partial class OrderMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("City = (source.Customer?.Address?.City ?? \"Unknown\")");
+        output.Should().Contain("City = (source.Customer.Address.City ?? (\"Unknown\"))");
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public partial class OrderMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("new global::TestNamespace.OrderDto(source.Customer?.Address?.City)");
+        output.Should().Contain("new global::TestNamespace.OrderDto(source.Customer.Address.City)");
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public partial class OrderMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("global::TestNamespace.OrderDto.Create(source.Customer?.Address?.City)");
+        output.Should().Contain("global::TestNamespace.OrderDto.Create(source.Customer.Address.City)");
     }
 
     [Fact]

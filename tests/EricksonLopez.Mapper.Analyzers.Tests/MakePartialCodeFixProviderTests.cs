@@ -22,9 +22,6 @@ using VerifyCS = EricksonLopez.Mapper.Analyzers.Tests.CSharpCodeFixVerifier<
 
 namespace EricksonLopez.Mapper.Analyzers.Tests;
 
-/// <summary>
-/// Provides helper methods for verifying Roslyn code fix providers in C# test scenarios.
-/// </summary>
 public static class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
     where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
     where TCodeFix : Microsoft.CodeAnalysis.CodeFixes.CodeFixProvider, new()
@@ -46,7 +43,6 @@ public static class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
     }
 }
 
-/// <summary>Contains unit tests that verify <see cref="EricksonLopez.Mapper.Analyzers.MakePartialCodeFixProvider"/>.</summary>
 public class MakePartialCodeFixProviderTests
 {
     private const string MapperAttributeCode = TestConstants.MapperAttributeCode;
@@ -153,6 +149,105 @@ public partial class MyMapper
         var classDecl = newSyntaxRoot!.DescendantNodes().OfType<ClassDeclarationSyntax>().FirstOrDefault();
         classDecl.Should().NotBeNull();
         classDecl!.Modifiers.Any(SyntaxKind.PartialKeyword).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixesAsync_WhenRecordIsNotPartial_ShouldAddPartialKeywordToRecord()
+    {
+        var test = MapperAttributeCode + @"
+namespace TestNamespace;
+
+public class Source { }
+public class Dest { }
+
+[EricksonLopez.Mapper.Mapper]
+public record {|#0:MyRecordMapper|}
+{
+    public partial Dest Map(Source source);
+}
+";
+
+        var expected = MapperAttributeCode + @"
+namespace TestNamespace;
+
+public class Source { }
+public class Dest { }
+
+[EricksonLopez.Mapper.Mapper]
+public partial record MyRecordMapper
+{
+    public partial Dest Map(Source source);
+}
+";
+
+        var expectedDiagnostic = VerifyCS.Diagnostic("ELM012").WithLocation(0).WithArguments("MyRecordMapper");
+
+        await VerifyCS.VerifyCodeFixAsync(test, expectedDiagnostic, expected);
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixesAsync_WhenExplicitRecordClassIsNotPartial_ShouldEmitELM012AndAddPartialKeyword()
+    {
+        var test = MapperAttributeCode + @"
+namespace TestNamespace;
+
+public class Source { }
+public class Dest { }
+
+[EricksonLopez.Mapper.Mapper]
+public record class {|#0:MyRecordClassMapper|}
+{
+    public partial Dest Map(Source source);
+}
+";
+
+        var expected = MapperAttributeCode + @"
+namespace TestNamespace;
+
+public class Source { }
+public class Dest { }
+
+[EricksonLopez.Mapper.Mapper]
+public partial record class MyRecordClassMapper
+{
+    public partial Dest Map(Source source);
+}
+";
+
+        var expectedDiagnostic = VerifyCS.Diagnostic("ELM012").WithLocation(0).WithArguments("MyRecordClassMapper");
+
+        await VerifyCS.VerifyCodeFixAsync(test, expectedDiagnostic, expected);
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixesAsync_WhenRecordStruct_DoesNotEmitELM012AndDoesNotRegisterCodeFix()
+    {
+        var test = MapperAttributeCode + @"
+namespace TestNamespace;
+
+[EricksonLopez.Mapper.Mapper]
+public record struct MyRecordStructMapper
+{
+}
+";
+        var analyzerTest = new CSharpAnalyzerTest<MapperAnalyzer, DefaultVerifier>
+        {
+            TestCode = test.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            CompilerDiagnostics = CompilerDiagnostics.None
+        };
+        await analyzerTest.RunAsync();
+
+        var provider = new MakePartialCodeFixProvider();
+        string source = "namespace TestNamespace; public record struct MyRecordStructMapper { }";
+        var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
+            provider,
+            sourceText: source,
+            descriptor: MapperAnalyzer.MustBePartial,
+            span: new TextSpan(source.IndexOf("MyRecordStructMapper", StringComparison.Ordinal), 20),
+            messageArgs: "MyRecordStructMapper");
+
+        actions.Should().BeEmpty();
     }
 }
 

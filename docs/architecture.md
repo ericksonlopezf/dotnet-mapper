@@ -1,144 +1,219 @@
-# Architecture & Pipeline
+# Architecture & AST Diagrams: `EricksonLopez.Mapper`
 
-This document details the internal architecture, Roslyn incremental generator pipeline, construction resolution strategies, and diagnostic catalog of `EricksonLopez.Mapper`.
-
----
-
-## 1. Architectural Components
-
-The ecosystem is partitioned into distinct layers:
-
-| Component | Project | Target Framework(s) | Responsibility |
-|---|---|---|---|
-| **Abstractions** | `EricksonLopez.Mapper.Abstractions` | `netstandard2.0`, `net8/9/10` | Public declarative attributes (`[Mapper]`, `[MapProperty]`, `[MapValue]`, etc.) and `IConverter<TSource, TDestination>` interface. |
-| **Generator** | `EricksonLopez.Mapper.Generator` | `netstandard2.0` | Roslyn `IIncrementalGenerator` synthesizing mapping implementations during compilation. |
-| **Analyzers** | `EricksonLopez.Mapper.Analyzers` | `netstandard2.0` | Roslyn `DiagnosticAnalyzer` enforcing AOT invariants (`ELM008`, `ELM009`, `ELM012`) and automated code fix providers. |
-| **Umbrella** | `EricksonLopez.Mapper` | `net8.0`, `net9.0`, `net10.0` | Metapackage referencing `Abstractions` (runtime) and `Generator` (as build-time analyzer). |
-| **DomainPrimitives** | `EricksonLopez.Mapper.DomainPrimitives` | `net8.0`, `net9.0`, `net10.0` | Extension converters for DDD `IDomainPrimitive` and `IStrongId`. |
-| **Mapster** | `EricksonLopez.Mapper.Mapster` | `net8.0`, `net9.0`, `net10.0` | Bi-directional bridge adapter between `IConverter` and Mapster `TypeAdapterConfig`. |
-| **Result** | `EricksonLopez.Mapper.Result` | `net8.0`, `net9.0`, `net10.0` | Functional Railway-Oriented Programming projection extensions for `Result<T>`. |
+> **AST-Grounded Specification (`FEAT025`)**: Every node, edge, contract, and diagnostic in the six Mermaid 12 diagrams below maps directly to real types and pipelines in `src/` and [`docs/showcase/api-inventory.md`](showcase/api-inventory.md).
+> For Clean Architecture, CQRS, and Vertical Slice usage guidance, see [`docs/architecture-guide.md`](architecture-guide.md) and [`docs/showcase/functional-map.md`](showcase/functional-map.md).
 
 ---
 
-## 2. Modular 7-Component Generator Engine
-
-The source generator (`EricksonLopez.Mapper.Generator`) follows strict single-responsibility partitioning:
-
-```mermaid
-graph TD
-    A[MapperGenerator.cs\nPipeline Orchestrator] --> B[Models.cs\nEquatable Immutable Models]
-    A --> C[MemberResolutionEngine.cs\nProperty Discovery & Matching]
-    A --> D[ConversionStrategyFactory.cs\nType Conversion Selection]
-    A --> E[CycleDetector.cs\nGraph Cycle Detection ELM010]
-    A --> F[CodeEmitter.cs\nDeterministic C# Code Emission]
-    A --> G[DependencyInjectionEmitter.cs\nDI Extension Synthesis]
-```
-
-1. **`MapperGenerator.cs`**: Orchestrates Roslyn's incremental pipeline (`ForAttributeWithMetadataName`), syntax filtering, semantic extraction, and source output registration.
-2. **`Models.cs`**: Immutable, value-equatable record models using `EquatableArray<T>` to guarantee Roslyn cache retention without memory leaks.
-3. **`MemberResolutionEngine.cs`**: Discovers source and destination properties, handles case-insensitive resolution, processes `[MapProperty]`, `[MapIgnore]`, `[MapIgnoreSource]`, and `[MapperIgnore]`.
-4. **`ConversionStrategyFactory.cs`**: Resolves target conversion strategies (direct assignments, narrowing/widening numerics, enums, temporal types, collections, dictionaries, Value Objects, converters, sub-mappers).
-5. **`CycleDetector.cs`**: Analyzes directed graph dependencies across nested mapping chains to detect recursion at compile time (`ELM010`).
-6. **`CodeEmitter.cs`**: Synthesizes deterministic C# code with null ternary guards, loop structures, and pre-sized collection builders.
-7. **`DependencyInjectionEmitter.cs`**: Synthesizes `AddGeneratedMappers(this IServiceCollection)` when `[assembly: GenerateMapperRegistration]` is detected.
-
----
-
-## 3. Roslyn Incremental Generator Pipeline
+## 1. Package & Layer Topology (`flowchart TD`)
 
 ```mermaid
 flowchart TD
-    Start([Compilation Starts]) --> SyntaxFilter[Syntax Filter: Class / Interface with MapperAttribute]
-    SyntaxFilter --> SemanticTransform[Semantic Transform: Extract TypeMapping model]
-    SemanticTransform --> CacheCheck{Model Changed vs Cache?}
-    CacheCheck -- Unchanged --> SkipGeneration[Reuse Cached Output]
-    CacheCheck -- Changed --> Validation[Validation & Diagnostics Engine]
-    Validation --> ErrorCheck{Any Errors ELM001-016?}
-    ErrorCheck -- Yes --> ReportDiag[ReportDiagnostic to Compilation]
-    ErrorCheck -- No --> EmitCode[CodeEmitter.GenerateSourceCode]
-    EmitCode --> RegisterOutput[context.AddSource: *.g.cs]
+    Consumer["Consumer App (.NET 10 / Native AOT)"]
+    Umbrella["EricksonLopez.Mapper (Metapackage net10.0)"]
+    Abstractions["EricksonLopez.Mapper.Abstractions (net10.0)"]
+    Generator["EricksonLopez.Mapper.Generator (Roslyn Analyzer netstandard2.0)"]
+    Analyzers["EricksonLopez.Mapper.Analyzers (Roslyn Analyzer netstandard2.0)"]
+    DomainPrimitives["EricksonLopez.Mapper.DomainPrimitives (net10.0)"]
+    ResultExt["EricksonLopez.Mapper.Result (net10.0)"]
+    MapsterBridge["EricksonLopez.Mapper.Mapster (net10.0 Non-AOT)"]
+    DepDP["EricksonLopez.DomainPrimitives.Abstractions"]
+    DepRes["EricksonLopez.Result"]
+    DepMapster["Mapster"]
 
-    Start --> DIFilter[Syntax Filter: GenerateMapperRegistrationAttribute]
-    DIFilter --> DIEmit[DependencyInjectionEmitter.Emit]
-    DIEmit --> RegisterDI[context.AddSource: MapperServiceCollectionExtensions.g.cs]
+    Consumer --> Umbrella
+    Consumer --> DomainPrimitives
+    Consumer --> ResultExt
+    Consumer --> MapsterBridge
+
+    Umbrella --> Abstractions
+    Umbrella -. "OutputItemType=Analyzer" .-> Generator
+    Umbrella -. "OutputItemType=Analyzer" .-> Analyzers
+
+    DomainPrimitives --> Abstractions
+    DomainPrimitives --> DepDP
+    ResultExt --> Abstractions
+    ResultExt --> DepRes
+    MapsterBridge --> Abstractions
+    MapsterBridge --> DepMapster
 ```
 
 ---
 
-## 4. Construction Resolution Strategies
+## 2. End-to-End Archetype I Pipeline (`flowchart LR`)
 
-When instantiating destination types, the generator applies deterministic selection:
+```mermaid
+flowchart LR
+    Stage1["1. Declaration and Attribute Trigger"]
+    Stage2["2. Incremental Model Extraction"]
+    Stage3["3. Resolution, Cycles and Strategy Binding"]
+    Stage4["4. Code Emission and Analyzer Gate"]
+    Stage5["5. Native AOT Runtime and Satellite Adaptation"]
+    Stage6["6. Consumer Pattern Matching and DI Composition"]
 
-| Strategy | Selection Condition | Emitted Code Pattern |
-|---|---|---|
-| **ParameterizedConstructor** | Destination type has exactly one accessible constructor with matching parameters | `new DestinationType(source.Prop1, source.Prop2)` |
-| **ObjectInitializer** | Destination type has a parameterless constructor and accessible public/init setters | `new DestinationType { Prop1 = source.Prop1, ... }` |
-| **FactoryMethod** | Method is annotated with `[MapFactory("FactoryName")]` | `DestinationType.FactoryName(source.Prop1, ...)` |
-| **Unsupported** | Multiple ambiguous constructors without `[MapFactory]`, or private constructor | Emits `ELM002`, `ELM006`, or `ELM007` |
-
----
-
-## 5. Built-in Conversion Strategies
-
-The generator applies the following zero-allocation conversions without requiring manual configuration:
-
-| Conversion Kind | Types Involved | Generated Code Pattern |
-|---|---|---|
-| **DirectAssignment** | Same primitive / scalar types | `dest.Prop = source.Prop;` |
-| **NumericWidening** | e.g. `int` → `long`, `float` → `double` | Implicit C# widening assignment |
-| **NumericNarrowing** | e.g. `long` → `int` | `(int)source.Prop` (with `ELM015` warning) |
-| **EnumByName** | `SourceEnum` → `TargetEnum` | Direct cast `(TargetEnum)source.Prop` (verified by member name, `ELM014` if unmapped) |
-| **EnumByValue** | `SourceEnum` → `TargetEnum` | `(TargetEnum)(int)source.Prop` |
-| **EnumToString** | `TEnum` → `string` | `source.Prop.ToString()` |
-| **StringToEnum** | `string` → `TEnum` | `Enum.Parse<TEnum>(source.Prop)` (with `ELM016` warning) |
-| **GuidToString** | `Guid` ↔ `string` | `source.Prop.ToString()` / `Guid.Parse(source.Prop)` |
-| **TemporalDateOnly** | `DateTime` ↔ `DateOnly` | `DateOnly.FromDateTime(src)` / `src.ToDateTime(TimeOnly.MinValue)` |
-| **TemporalOffset** | `DateTime` ↔ `DateTimeOffset` | `new DateTimeOffset(src)` / `src.DateTime` |
-| **ValueObject** | `[ValueObject]` / single-value record struct | Direct unwrap (`src.Prop.Value`) and wrap (`new ValueObject(src.Prop)`) |
-| **Collections** | Arrays, `List<T>`, `ImmutableArray<T>`, etc. | Explicit `for`/`foreach` loops with capacity pre-sizing |
-| **Dictionaries** | `Dictionary<K,V>`, `FrozenDictionary<K,V>` | Key-value pair iteration loop |
-| **SubMapper** | Nested types mapped by companion partial method | Direct method invocation `this.MapChild(source.Child)` |
+    Stage1 --> Stage2
+    Stage2 --> Stage3
+    Stage3 --> Stage4
+    Stage4 --> Stage5
+    Stage5 --> Stage6
+```
 
 ---
 
-## 6. Diagnostic Catalog
+## 3. Compile-Time & Runtime Interaction Sequence (`sequenceDiagram`)
 
-All diagnostics are categorized into generator errors/warnings and analyzer rules:
+```mermaid
+sequenceDiagram
+    participant Dev as "Developer Code ([Mapper])"
+    participant Analyzer as "MapperAnalyzer (ELM008, ELM009, ELM012)"
+    participant Gen as "MapperGenerator (IIncrementalGenerator)"
+    participant Emitter as "CodeEmitter & DependencyInjectionEmitter"
+    participant App as "Runtime Consumer (.NET 10 / Native AOT)"
 
-### Generator Diagnostics (Build-Time Compilation Gate)
-
-| Diagnostic ID | Severity | Title | Description & Resolution |
-|---|---|---|---|
-| **`ELM001`** | Error | Unmapped Destination Member | Destination property has no source equivalent in strict mode. Resolve with `[MapProperty]`, `[MapIgnore]`, or `[MapValue]`. |
-| **`ELM002`** | Error | Missing Constructor / Factory | Destination type has no accessible public constructor or static factory method. |
-| **`ELM003`** | Error | Unsupported Type Conversion | No built-in or custom conversion exists between property types. Resolve via `[UseConverter]`. |
-| **`ELM004`** | Error | Nullability Mismatch | Nullable source assigned to non-nullable target. Resolve via `[MapNullFallback]`. |
-| **`ELM005`** | Error | Ambiguous Member Match | Multiple source properties match destination name case-insensitively. Resolve via `[MapProperty]`. |
-| **`ELM006`** | Error | Missing Supported Constructor | Destination type lacks a parameterless constructor or settable properties. |
-| **`ELM007`** | Error | Ambiguous Constructor | Destination type has multiple constructors. Resolve via `[MapFactory]`. |
-| **`ELM010`** | Error | Circular Mapping Dependency | Recursive cycle detected across mapping graph. Break cycle by restructuring DTOs. |
-| **`ELM011`** | Warning | Incomplete Polymorphic Mapping | Abstract base type lacks complete derived type registrations. |
-| **`ELM013`** | Error | Invalid Converter Type | Type specified in `[UseConverter]` does not implement `IConverter<TSource, TDestination>`. |
-| **`ELM014`** | Error / Warn | Unmapped Enum Member | Target enum lacks a member present in source enum under strict mapping. |
-| **`ELM015`** | Warning | Narrowing Numeric Conversion | Narrowing cast (e.g. `long` → `int`) may cause data truncation. |
-| **`ELM016`** | Warning | String to Enum Risk | String-to-enum parsing carries unvalidated runtime parse risks. |
-| **`ELM017`** | Error | Factory Method Not Found | Factory method specified in `[MapFactory]` was not found on destination type. |
-| **`ELM018`** | Warning | Duplicate MapProperty Target | Destination member is targeted by duplicate `[MapProperty]` declarations. |
-
-### Analyzer Diagnostics (IDE & CI Gate)
-
-| Diagnostic ID | Severity | Title | Description | Automated Code Fix |
-|---|---|---|---|---|
-| **`ELM008`** | Error | Prohibited Reflection API | Prohibits `System.Reflection`, `Activator`, `Marshal`, and `RuntimeHelpers` inside mapper classes. | None (Manual removal) |
-| **`ELM009`** | Error | Prohibited Dynamic Keyword | Prohibits C# `dynamic` keyword usage inside mapper classes. | None (Manual removal) |
-| **`ELM012`** | Error | Mapper Must Be Partial | Class annotated with `[Mapper]` is missing the `partial` modifier. | `MakePartialCodeFixProvider` |
+    Dev->>Analyzer: "Compile partial class / interface / record"
+    Analyzer-->>Dev: "Report ELM008 (Reflection), ELM009 (dynamic), ELM012 (partial)"
+    Dev->>Gen: "ForAttributeWithMetadataName(MapperAttribute)"
+    Gen->>Gen: "Extract TypeMapping, validate AST (ELM026) and cycles (ELM010)"
+    Gen->>Emitter: "Pass immutable EquatableArray models"
+    Emitter-->>Dev: "Emit {Namespace}.{ClassName}.g.cs and Add{Assembly}Mappers()"
+    App->>App: "Invoke generated Map(...) or Result.Map(...) with zero reflection"
+```
 
 ---
 
-## 7. NativeAOT & Trimming Invariants
+## 4. Generator Lifecycle State Machine (`stateDiagram-v2`)
 
-All emitted mapping code adheres strictly to .NET Ahead-of-Time and Linker trimming rules:
-- **Zero Dynamic Code**: No `MakeGenericType`, `MakeGenericMethod`, or `Expression.Compile`.
-- **Zero Reflection**: Types and member accesses are emitted as direct C# property lookups.
-- **IL Trimmer Friendly**: No `[DynamicDependency]` or reflection-based preservation attributes required.
-- **CI Smoke Test Gate**: `aot-smoke-test.yml` executes `dotnet publish -p:PublishAot=true` on Linux with zero warning tolerance.
+```mermaid
+stateDiagram-v2
+    [*] --> SyntaxScan : "Detect [Mapper] or [assembly: GenerateMapperRegistration]"
+    SyntaxScan --> SemanticExtraction : "Build TypeMapping and DiagnosticsModel"
+    SemanticExtraction --> IncrementalCacheHit : "EquatableArray<T> unchanged"
+    IncrementalCacheHit --> [*] : "Reuse cached *.g.cs"
+    SemanticExtraction --> ValidationFailed : "ELM001-ELM018 or ELM026-ELM028"
+    ValidationFailed --> [*] : "Abort build with CodeFix provider"
+    SemanticExtraction --> CodeSynthesis : "All members, factories, and strategies valid"
+    CodeSynthesis --> EmittedBinary : "Emit *.g.cs, *Impl, and DI extensions"
+    EmittedBinary --> RuntimeGuard : "Null source, checked() overflow, or Enum.IsDefined fail"
+    EmittedBinary --> MappedResult : "Return new DTO or Result<TDest>"
+    RuntimeGuard --> [*]
+    MappedResult --> [*]
+```
+
+---
+
+## 5. Core Contracts & Satellite Model (`classDiagram`)
+
+```mermaid
+classDiagram
+    class IConverter~TSource, TDestination~ {
+        <<interface>>
+        +Convert(TSource source) TDestination
+    }
+
+    class MapperAttribute {
+        +bool StrictMapping
+    }
+
+    class MapPropertyAttribute {
+        +string SourceName
+        +string DestinationName
+    }
+
+    class MapNullFallbackAttribute {
+        +string DestinationName
+        +string FallbackExpression
+    }
+
+    class MapValueAttribute {
+        +string DestinationName
+        +string ValueExpression
+    }
+
+    class EnumMappingStrategyAttribute {
+        +EnumMappingStrategy Strategy
+        +bool IgnoreCase
+    }
+
+    class GenerateMapperRegistrationAttribute {
+        +string MethodName
+        +string ClassName
+        +MapperServiceLifetime Lifetime
+        +bool IsPublic
+    }
+
+    class DomainPrimitiveToValueConverter~TPrimitive, TValue~ {
+        +Convert(TPrimitive source) TValue
+    }
+
+    class StrongIdToValueConverter~TStrongId, TValue~ {
+        +Convert(TStrongId source) TValue
+    }
+
+    class ValueToDomainPrimitiveConverter~TValue, TPrimitive~ {
+        +Convert(TValue source) TPrimitive
+    }
+
+    class ValueToStrongIdConverter~TValue, TStrongId~ {
+        +Convert(TValue source) TStrongId
+    }
+
+    class MapsterConverter~TSource, TDestination~ {
+        +Convert(TSource source) TDestination
+    }
+
+    class ResultMappingExtensions {
+        <<static>>
+        +Map(Result~TSource~, Func) Result~TDest~
+        +MapAsync(Task~Result~TSource~~, Func) Task~Result~TDest~~
+        +MapAsync(ValueTask~Result~TSource~~, Func) ValueTask~Result~TDest~~
+        +MapList(Result~IEnumerable~TSource~~, Func) Result~IReadOnlyList~TDest~~
+        +MapListAsync(Task~Result~IEnumerable~TSource~~~, Func) Task~Result~IReadOnlyList~TDest~~~
+    }
+
+    IConverter~TSource, TDestination~ <|.. DomainPrimitiveToValueConverter~TPrimitive, TValue~
+    IConverter~TSource, TDestination~ <|.. StrongIdToValueConverter~TStrongId, TValue~
+    IConverter~TSource, TDestination~ <|.. ValueToDomainPrimitiveConverter~TValue, TPrimitive~
+    IConverter~TSource, TDestination~ <|.. ValueToStrongIdConverter~TValue, TStrongId~
+    IConverter~TSource, TDestination~ <|.. MapsterConverter~TSource, TDestination~
+```
+
+---
+
+## 6. Member Resolution & Diagnostic Decision Tree (`flowchart TD`)
+
+```mermaid
+flowchart TD
+    Start["Inspect destination member"] --> HasIgnore{"Has [MapIgnore]?"}
+    HasIgnore -- "Yes" --> Skip["Skip destination member"]
+    HasIgnore -- "No" --> HasValue{"Has [MapValue]?"}
+    HasValue -- "Yes" --> CheckAst{"Valid AST (ELM026)?"}
+    CheckAst -- "No" --> Err26["Emit ELM026 Error"]
+    CheckAst -- "Yes" --> EmitVal["Emit literal or expression"]
+    HasValue -- "No" --> HasProp{"Has [MapProperty]?"}
+    HasProp -- "Yes" --> ResolvePath["Resolve source path (ELM027 if broken)"]
+    HasProp -- "No" --> ResolveConv["Match source property case-insensitively (ELM005 if ambiguous)"]
+
+    ResolvePath --> Found{"Source member found?"}
+    ResolveConv --> Found
+
+    Found -- "No" --> IsStrict{"StrictMapping == true?"}
+    IsStrict -- "Yes" --> Err01["Emit ELM001 Error (CodeFix: MapIgnore / MapProperty)"]
+    IsStrict -- "No" --> Skip
+
+    Found -- "Yes" --> NullCheck{"Nullable source to non-nullable target?"}
+    NullCheck -- "Yes" --> HasFallback{"Has [MapNullFallback]?"}
+    HasFallback -- "No" --> Err04["Emit ELM004 Error (CodeFix: MapNullFallback)"]
+    HasFallback -- "Yes" --> EmitFallback["Emit coalesce fallback expression"]
+    NullCheck -- "No" --> Strategy["Select ConversionStrategy"]
+
+    Strategy -- "Same / Widening" --> Direct["Emit direct assignment"]
+    Strategy -- "Narrowing integer" --> Narrow["Emit checked() cast + ELM015 Warning"]
+    Strategy -- "decimal to float/double" --> DecFloat["Emit cast + ELM025 Warning"]
+    Strategy -- "DateTimeOffset to DateTime" --> TempLoss["Emit .UtcDateTime + ELM030 Warning"]
+    Strategy -- "Enum to string" --> EnumStr["Emit zero-alloc nameof() switch"]
+    Strategy -- "String to enum" --> StrEnum["Emit Enum.Parse + IsDefined + ELM016 Warning"]
+    Strategy -- "Collection / Dictionary" --> CollLoop["Emit pre-sized imperative cloning loop"]
+    Strategy -- "ValueObject / StrongId" --> VOWrap["Emit .Value unwrap or new/Create wrap"]
+    Strategy -- "Nested / Derived" --> SubMap["Invoke companion partial method (ELM010 if cyclic)"]
+    Strategy -- "Unsupported" --> Err03["Emit ELM003 Error (CodeFix: AddPartialMappingMethod)"]
+```
