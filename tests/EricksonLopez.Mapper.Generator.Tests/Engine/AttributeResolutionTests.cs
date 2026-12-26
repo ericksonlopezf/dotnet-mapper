@@ -81,11 +81,11 @@ public partial class MultiAttrMapper
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         output.Should().Contain("Name = source.Name");
-        output.Should().Contain("FallbackVal = (source.NullableVal ?? \"Default\")");
+        output.Should().Contain("FallbackVal = (source.NullableVal ?? (\"Default\"))");
         output.Should().NotContain("IgnoredDst =");
         output.Should().Contain("FactoryDest.Create(source.Name)");
-        output.Should().Contain("var converter = new global::TestNamespace.CustomConv();");
-        output.Should().Contain("return converter.Convert(source);");
+        output.Should().Contain("private static readonly global::TestNamespace.CustomConv __converter_1 = new global::TestNamespace.CustomConv();");
+        output.Should().Contain("return __converter_1.Convert(source);");
     }
 
     [Fact]
@@ -154,11 +154,11 @@ public partial class MultiAttrMapperFull
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         output.Should().Contain("Name = source.Name");
-        output.Should().Contain("FallbackVal = (source.NullableVal ?? \"FallbackVal\")");
+        output.Should().Contain("FallbackVal = (source.NullableVal ?? (\"FallbackVal\"))");
         output.Should().NotContain("IgnoredDst =");
         output.Should().Contain("FactoryDest.Make(source.Name)");
-        output.Should().Contain("var converter = new global::TestNamespace.CustomConv();");
-        output.Should().Contain("return converter.Convert(source);");
+        output.Should().Contain("private static readonly global::TestNamespace.CustomConv __converter_1 = new global::TestNamespace.CustomConv();");
+        output.Should().Contain("return __converter_1.Convert(source);");
     }
 
     [Fact]

@@ -16,12 +16,15 @@ public static class MapsterMapperExtensions
     /// <summary>
     /// Configures a <see cref="TypeAdapterConfig"/> instance to use the specified <see cref="IConverter{TSource, TDestination}"/> for mapping.
     /// </summary>
+    /// <remarks>
+    /// Mapster uses reflection and dynamic code generation internally; this method is not compatible with Native AOT or trimmed builds.
+    /// </remarks>
     /// <typeparam name="TSource">The source type to convert from.</typeparam>
     /// <typeparam name="TDestination">The destination type to convert to.</typeparam>
-    /// <param name="config">The Mapster configuration instance to configure</param>
-    /// <param name="converter">The converter instance handling the mapping</param>
+    /// <param name="config">The Mapster configuration instance to configure.</param>
+    /// <param name="converter">The converter instance handling the mapping.</param>
     /// <returns>The configured <see cref="TypeAdapterConfig"/> instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="config"/> or <paramref name="converter"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="config"/> or <paramref name="converter"/> is <see langword="null"/>.</exception>
     [RequiresUnreferencedCode(AotWarningMessage)]
     [RequiresDynamicCode(AotWarningMessage)]
     public static TypeAdapterConfig UseConverter<TSource, TDestination>(
@@ -31,7 +34,7 @@ public static class MapsterMapperExtensions
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(converter);
 
-        config.NewConfig<TSource, TDestination>()
+        config.ForType<TSource, TDestination>()
             .MapWith(src => converter.Convert(src));
 
         return config;

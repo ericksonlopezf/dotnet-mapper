@@ -1,84 +1,132 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using EricksonLopez.Mapper.Sample.Level0_Conceptual;
-using EricksonLopez.Mapper.Sample.Level1_QuickStart;
-using EricksonLopez.Mapper.Sample.Level10_Architecture;
-using EricksonLopez.Mapper.Sample.Level2_Configuration;
-using EricksonLopez.Mapper.Sample.Level3_RealWorld;
-using EricksonLopez.Mapper.Sample.Level4_Advanced;
-using EricksonLopez.Mapper.Sample.Level5_Processing;
-using EricksonLopez.Mapper.Sample.Level6_ErrorHandling;
-using EricksonLopez.Mapper.Sample.Level7_Scalability;
-using EricksonLopez.Mapper.Sample.Level8_Customization;
-using EricksonLopez.Mapper.Sample.Level9_Extensions;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using EricksonLopez.Mapper.Samples.Levels;
 
-namespace EricksonLopez.Mapper.Sample;
+namespace EricksonLopez.Mapper.Samples;
 
-/// <summary>Entry point for the EricksonLopez.Mapper showcase application.</summary>
 public static class Program
 {
-    /// <summary>Runs all demonstration levels in sequence.</summary>
-    /// <param name="args">Command-line arguments (not used).</param>
-    public static void Main(string[] args)
+    private static readonly ILevel[] Levels =
+    [
+        new Level00_ConceptualFoundation(),
+        new Level01_QuickStart(),
+        new Level02_CompleteConfiguration(),
+        new Level03_RealWorldScenarios(),
+        new Level04_AdvancedPipelinesAndTooling(),
+        new Level05_ExecutionMechanicsAndConcurrency(),
+        new Level06_FaultModelsAndRecovery(),
+        new Level07_HighThroughputAndScalability(),
+        new Level08_CustomExtensibility(),
+        new Level09_SatelliteAdapters(),
+        new Level10_EnterpriseArchitecture(),
+        new Level11_ComprehensiveApiCoverage()
+    ];
+
+    public static async Task<int> Main(string[] args)
     {
-        Console.WriteLine("=================================================");
-        Console.WriteLine("  EricksonLopez.Mapper - AOT Source Generator    ");
-        Console.WriteLine("  Executable Showcase & Reference Implementation ");
-        Console.WriteLine("=================================================");
+        bool runAll = args.Any(a =>
+            a.Equals("--all", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("-a", StringComparison.OrdinalIgnoreCase));
+
+        if (runAll || Console.IsInputRedirected)
+        {
+            return await RunAllLevelsAsync().ConfigureAwait(false);
+        }
+
+        return await RunInteractiveMenuAsync().ConfigureAwait(false);
+    }
+
+    private static async Task<int> RunAllLevelsAsync()
+    {
+        Console.WriteLine("========================================================================");
+        Console.WriteLine("  EricksonLopez.Mapper - Executable Showcase (Levels 00-11)");
+        Console.WriteLine("========================================================================");
         Console.WriteLine();
 
-        // --- Level 0: Conceptual ---
-        ConceptualOverview.Run();
+        var totalWatch = Stopwatch.StartNew();
+        foreach (ILevel level in Levels.OrderBy(l => l.LevelNumber))
+        {
+            var levelWatch = Stopwatch.StartNew();
+            try
+            {
+                await level.RunAsync().ConfigureAwait(false);
+                levelWatch.Stop();
+                Console.WriteLine($"  [PASS] Level {level.LevelNumber:00} ({level.Title}) completed in {levelWatch.ElapsedMilliseconds} ms.");
+                Console.WriteLine();
+            }
+            catch (Exception ex)
+            {
+                levelWatch.Stop();
+                Console.Error.WriteLine($"  [FAIL] Level {level.LevelNumber:00} ({level.Title}) failed: {ex}");
+                return 1;
+            }
+        }
 
-        // --- Level 1: Quick Start ---
-        QuickStartDemo.Run();
+        totalWatch.Stop();
+        Console.WriteLine("========================================================================");
+        Console.WriteLine($"  All {Levels.Length} levels passed in {totalWatch.ElapsedMilliseconds} ms.");
+        Console.WriteLine("========================================================================");
+        return 0;
+    }
 
-        // --- Level 2: Configuration ---
-        ConfigurationDemo.Run();
-        NullFallbackDemo.Run();        // [MapNullFallback]
-        ValueObjectDemo.Run();         // [ValueObject]
-        ValueAssignmentDemo.Run();     // [MapValue]
-        EnumMappingDemo.Run();         // [EnumMappingStrategy] ByName+IgnoreCase AND ByValue, [MapEnumValue]
-        MapperDefaultsDemo.Run();      // [assembly: MapperDefaults]
-        StaticMapperDemo.Run();        // static partial class mapper pattern
+    private static async Task<int> RunInteractiveMenuAsync()
+    {
+        while (true)
+        {
+            if (!Console.IsOutputRedirected)
+            {
+                Console.Clear();
+            }
 
-        // --- Level 3: Real World ---
-        RealWorldDemo.Run();
-        CollectionsDemo.Run();
-        BuiltinConversionsDemo.Run();  // enum/Guid/DateTime/numeric
-        CollectionTypesDemo.Run();     // Array/ImmutableArray/HashSet
-        HierarchyFlatteningDemo.Run(); // [MapProperty("A.B.C", "Dest")] deep dot-path flattening
+            Console.WriteLine("EricksonLopez.Mapper Interactive Showcase");
+            Console.WriteLine("-----------------------------------------");
+            foreach (ILevel level in Levels)
+            {
+                Console.WriteLine($"  {level.LevelNumber,2}. {level.Title}");
+            }
+            Console.WriteLine("   A. Run all levels");
+            Console.WriteLine("   Q. Quit");
+            Console.Write("\nSelect option: ");
 
+            string? input = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(input) || input.Equals("Q", StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
 
-        // --- Level 4: Advanced Integration ---
-        AdvancedDemo.Run();
-        FactoryMethodDemo.Run();       // [MapFactory]
-        PolymorphicDemo.Run();         // [MapDerivedType]
+            if (input.Equals("A", StringComparison.OrdinalIgnoreCase))
+            {
+                int exitCode = await RunAllLevelsAsync().ConfigureAwait(false);
+                if (exitCode != 0)
+                {
+                    return exitCode;
+                }
+                Console.Write("Press Enter to continue...");
+                Console.ReadLine();
+                continue;
+            }
 
-        // --- Level 5: Processing ---
-        ProcessingDemo.Run();
-
-        // --- Level 6: Error Handling ---
-        ErrorHandlingDemo.Run();
-
-        // --- Level 7: Scalability ---
-        ScalabilityDemo.Run();
-
-        // --- Level 8: Customization ---
-        CustomizationDemo.Run();       // [UseConverter(Type)] & [UseConverter(FieldName)]
-
-        // --- Level 9: Extensions / DI & Ecosystem ---
-        ExtensionsDemo.Run();
-        DependencyInjectionDemo.Run(); // [GenerateMapperRegistration]
-        DomainPrimitivesDemo.Run();    // EricksonLopez.Mapper.DomainPrimitives
-        ResultIntegrationDemo.Run();   // EricksonLopez.Mapper.Result (all 4 overloads incl. ValueTask)
-        MapsterBridgeDemo.Run();       // EricksonLopez.Mapper.Mapster (both ctors + UseConverter ext)
-
-        // --- Level 10: Enterprise Architecture ---
-        ArchitectureDemo.Run();        // Clean Architecture & [MapIgnoreSource]
-
-        Console.WriteLine("=================================================");
-        Console.WriteLine("  Showcase completed successfully!               ");
-        Console.WriteLine("=================================================");
+            if (int.TryParse(input, out int number))
+            {
+                ILevel? match = Levels.FirstOrDefault(l => l.LevelNumber == number);
+                if (match is not null)
+                {
+                    try
+                    {
+                        await match.RunAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"Level {number:00} failed: {ex}");
+                        return 1;
+                    }
+                    Console.Write("Press Enter to continue...");
+                    Console.ReadLine();
+                }
+            }
+        }
     }
 }

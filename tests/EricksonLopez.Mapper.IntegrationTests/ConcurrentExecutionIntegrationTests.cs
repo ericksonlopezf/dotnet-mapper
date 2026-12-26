@@ -74,7 +74,7 @@ public class ConcurrentExecutionIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddGeneratedMappers();
+        services.AddEricksonLopezMapperIntegrationTestsMappers();
         var provider = services.BuildServiceProvider();
 
         var exceptions = new ConcurrentBag<Exception>();

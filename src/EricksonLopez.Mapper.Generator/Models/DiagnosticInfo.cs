@@ -21,4 +21,6 @@ internal record DiagnosticInfo(
     string FilePath,
     int Line,
     int Column,
-    EquatableArray<string> Args);
+    EquatableArray<string> Args,
+    int TextSpanStart = 0,
+    int TextSpanLength = 0);

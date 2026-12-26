@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>Benchmarks.MappingBenchmarks-20261227-080421</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
+AMD EPYC 9V45 3.63GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.405
+  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
+  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
+</code></pre>
+<pre><code>Job=.NET 10.0  Runtime=.NET 10.0  Toolchain=net10.0  
+</code></pre>
+
+<table>
+<thead><tr><th>Method         </th><th>Categories</th><th>Mean  </th><th>Error</th><th>StdDev</th><th>Ratio</th><th>RatioSD</th><th>Gen0</th><th>Gen1</th><th>Allocated</th><th>Alloc Ratio</th>
+</tr>
+</thead><tbody><tr><td>Manual_Collection</td><td>Collection</td><td>2,217.774 ns</td><td>43.0740 ns</td><td>42.3044 ns</td><td>1.00</td><td>0.03</td><td>0.4845</td><td>0.0114</td><td>8112 B</td><td>1.00</td>
+</tr><tr><td>Generator_Collection</td><td>Collection</td><td>2,087.864 ns</td><td>47.5004 ns</td><td>140.0560 ns</td><td>0.94</td><td>0.07</td><td>0.4845</td><td>0.0134</td><td>8112 B</td><td>1.00</td>
+</tr><tr><td>Mapperly_Collection</td><td>Collection</td><td>386.367 ns</td><td>7.4948 ns</td><td>11.4453 ns</td><td>0.17</td><td>0.01</td><td>0.4845</td><td>-</td><td>8112 B</td><td>1.00</td>
+</tr><tr><td>Mapster_Collection</td><td>Collection</td><td>1,959.331 ns</td><td>39.0373 ns</td><td>65.2226 ns</td><td>0.88</td><td>0.03</td><td>0.4845</td><td>-</td><td>8112 B</td><td>1.00</td>
+</tr><tr><td>AutoMapper_Collection</td><td>Collection</td><td>5,346.133 ns</td><td>106.2592 ns</td><td>159.0437 ns</td><td>2.41</td><td>0.08</td><td>0.9918</td><td>-</td><td>16656 B</td><td>2.05</td>
+</tr><tr><td>Manual_Complex</td><td>Complex</td><td>2,571.509 ns</td><td>51.3992 ns</td><td>73.7153 ns</td><td>1.00</td><td>0.04</td><td>0.4921</td><td>-</td><td>8256 B</td><td>1.00</td>
+</tr><tr><td>Generator_Complex</td><td>Complex</td><td>2,306.803 ns</td><td>45.4195 ns</td><td>87.5080 ns</td><td>0.90</td><td>0.04</td><td>0.4921</td><td>0.0114</td><td>8256 B</td><td>1.00</td>
+</tr><tr><td>Mapperly_Complex</td><td>Complex</td><td>540.313 ns</td><td>10.5429 ns</td><td>17.9026 ns</td><td>0.21</td><td>0.01</td><td>0.4930</td><td>-</td><td>8256 B</td><td>1.00</td>
+</tr><tr><td>Mapster_Complex</td><td>Complex</td><td>2,378.672 ns</td><td>46.3010 ns</td><td>76.0738 ns</td><td>0.93</td><td>0.04</td><td>0.4921</td><td>-</td><td>8256 B</td><td>1.00</td>
+</tr><tr><td>AutoMapper_Complex</td><td>Complex</td><td>5,479.264 ns</td><td>105.1541 ns</td><td>98.3612 ns</td><td>2.13</td><td>0.07</td><td>0.9995</td><td>0.0305</td><td>16800 B</td><td>2.03</td>
+</tr><tr><td>Manual_Poco</td><td>Poco</td><td>6.113 ns</td><td>0.1689 ns</td><td>0.2075 ns</td><td>1.00</td><td>0.05</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>Generator_Poco</td><td>Poco</td><td>6.206 ns</td><td>0.1618 ns</td><td>0.1514 ns</td><td>1.02</td><td>0.04</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>Mapperly_Poco</td><td>Poco</td><td>6.269 ns</td><td>0.1341 ns</td><td>0.1254 ns</td><td>1.03</td><td>0.04</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>Mapster_Poco</td><td>Poco</td><td>6.900 ns</td><td>0.1540 ns</td><td>0.1440 ns</td><td>1.13</td><td>0.04</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>AutoMapper_Poco</td><td>Poco</td><td>39.630 ns</td><td>0.1453 ns</td><td>0.1134 ns</td><td>6.49</td><td>0.21</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>Manual_Record</td><td>Record</td><td>6.216 ns</td><td>0.1334 ns</td><td>0.1248 ns</td><td>1.00</td><td>0.03</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>Generator_Record</td><td>Record</td><td>6.684 ns</td><td>0.1784 ns</td><td>0.1909 ns</td><td>1.08</td><td>0.04</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>Mapperly_Record</td><td>Record</td><td>6.074 ns</td><td>0.1356 ns</td><td>0.1268 ns</td><td>0.98</td><td>0.03</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>Mapster_Record</td><td>Record</td><td>10.465 ns</td><td>0.2090 ns</td><td>0.1955 ns</td><td>1.68</td><td>0.04</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr><tr><td>AutoMapper_Record</td><td>Record</td><td>37.445 ns</td><td>0.2792 ns</td><td>0.2475 ns</td><td>6.03</td><td>0.12</td><td>0.0019</td><td>-</td><td>32 B</td><td>1.00</td>
+</tr></tbody></table>
+</body>
+</html>

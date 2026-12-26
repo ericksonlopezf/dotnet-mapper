@@ -1,6 +1,6 @@
 # Support & Getting Help
 
-Welcome to the `EricksonLopez.Mapper` community. If you need help, encounter an issue, or want to explore enterprise support, this guide outlines the available channels.
+Support channels, issue reporting guidelines, and community resources for `EricksonLopez.Mapper`.
 
 ---
 
@@ -38,10 +38,12 @@ For inquiries, contact **[ericksonlopezf@gmail.com](mailto:ericksonlopezf@gmail.
 
 ## 3. Documentation & Self-Help Resources
 
-Before opening an issue or discussion, review the official documentation:
+Before opening an issue or discussion, review the official portal and documentation:
+- **[Official Portal & Landing](https://ericksonlopez.dev/libraries/mapper/)**, **[Conceptual Docs](https://ericksonlopez.dev/docs/mapper/)**, and **[API Reference](https://ericksonlopez.dev/api-reference/mapper/)**
 - [API Reference](docs/api-reference.md)
 - [Cookbook & Recipes](docs/cookbook.md)
-- [Architecture Guide](docs/architecture-guide.md)
-- [Performance Tuning Guide](docs/performance-guide.md)
-- [Troubleshooting & FAQ](docs/troubleshooting.md)
+- [Architecture Guide](docs/architecture-guide.md) & [AST Diagrams](docs/architecture.md)
+- [Performance & Tuning Guide](docs/performance.md) & [Benchmark Results](docs/benchmark-results.md)
+- [CI/CD Pipelines](docs/cicd.md) & [Quality Gates](docs/quality-gates.md)
+- [Troubleshooting](docs/troubleshooting.md) & [FAQ](docs/faq.md)
 - [Architecture Decision Records (ADRs)](docs/adr/)

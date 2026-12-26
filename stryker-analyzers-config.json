@@ -30,8 +30,6 @@
       "*Metrics*",
       "*Telemetry*",
       "ConfigureAwait",
-      "ConfigureGeneratedCodeAnalysis",
-      "EnableConcurrentExecution",
       "Dispose"
     ]
   }

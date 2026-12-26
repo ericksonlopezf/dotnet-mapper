@@ -1,10 +1,12 @@
 # ADR-D03: Automatic Flattening Convention Rejected (Explicit Deep Path Navigation Supported)
 
 ## Status
-Rejected (Feature Permanently Excluded)
+Rejected (Permanent Non-Goal; Explicit `[MapProperty]` Dotted Paths Supported)
 
 ## Date
-2026-08-13 (Updated: 2026-08-19)
+2026-08-13 (Updated: v3.0.0)
+
+See [ADR-000](adr-000-non-goals-and-rejections.md) for the master non-goals index.
 
 ## Decision
 
@@ -49,7 +51,7 @@ public partial OrderSummaryDto ToDto(Order source)
 ### Safety Rules:
 - **Compile-Time Validation (`ELM001`)**: Every segment of the dotted path is validated against the Roslyn symbol tree at compile time. Typos immediately produce compilation errors.
 - **Nullability Mismatch (`ELM004`)**: If intermediate reference/nullable navigation properties can evaluate to `null` and the target member is non-nullable, the compiler emits `ELM004` unless resolved with `[MapNullFallback]`.
-- **Target Formats**: Works seamlessly with direct property assignments, constructor parameters, record primary constructors, and factory methods.
+- **Target Formats**: Works directly with direct property assignments, constructor parameters, record primary constructors, and factory methods.
 
 ## Impact vs Competitors
 

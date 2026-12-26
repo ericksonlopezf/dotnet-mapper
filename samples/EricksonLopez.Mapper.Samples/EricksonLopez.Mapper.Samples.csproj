@@ -1,31 +1,43 @@
+<!-- Copyright © Erickson Lopez. MIT License. -->
 <Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\EricksonLopez.Mapper\EricksonLopez.Mapper.csproj" />
-    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.DomainPrimitives\EricksonLopez.Mapper.DomainPrimitives.csproj" />
-    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Result\EricksonLopez.Mapper.Result.csproj" />
-    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Mapster\EricksonLopez.Mapper.Mapster.csproj" />
-    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Generator\EricksonLopez.Mapper.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-  </ItemGroup>
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>disable</Nullable>
-    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
-    <CompilerGeneratedFilesOutputPath>Generated</CompilerGeneratedFilesOutputPath>
-    <NoWarn>$(NoWarn);ELM016</NoWarn>
+    <RootNamespace>EricksonLopez.Mapper.Samples</RootNamespace>
+    <AssemblyName>EricksonLopez.Mapper.Samples</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)Generated</CompilerGeneratedFilesOutputPath>
+    <!-- Samples showcases EricksonLopez.Mapper.Mapster (Level 09/11), which is non-AOT by design (AOT-002). -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <NoWarn>$(NoWarn);CA1707;IDE1006;CA1848;CA2007;CA1861;CA1859;CA1852;CA1031;CA1303;CA1812</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Generated\**" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper\EricksonLopez.Mapper.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Abstractions\EricksonLopez.Mapper.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.DomainPrimitives\EricksonLopez.Mapper.DomainPrimitives.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Result\EricksonLopez.Mapper.Result.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Mapster\EricksonLopez.Mapper.Mapster.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Generator\EricksonLopez.Mapper.Generator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Analyzers\EricksonLopez.Mapper.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
 
+  <Target Name="CleanGeneratedFiles" BeforeTargets="Clean">
+    <RemoveDir Directories="$(CompilerGeneratedFilesOutputPath)" Condition="Exists('$(CompilerGeneratedFilesOutputPath)')" />
+  </Target>
+
 </Project>
-
-

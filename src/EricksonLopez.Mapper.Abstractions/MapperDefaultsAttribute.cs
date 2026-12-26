@@ -17,7 +17,7 @@ public sealed class MapperDefaultsAttribute : Attribute
     /// <summary>
     /// Gets or sets a value indicating whether enum member names are matched case-insensitively by default.
     /// </summary>
-    public bool EnumIgnoreCase { get; set; } = false;
+    public bool EnumIgnoreCase { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether strict mapping validation is enabled by default across all mappers in the assembly.

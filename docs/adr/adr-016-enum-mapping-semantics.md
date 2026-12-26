@@ -1,66 +1,39 @@
-# ADR-016: Enum Mapping Semantics, Strategies, and Safety Guarantees
+# ADR-016: Enum Mapping Semantics, Flags, and Safety Guarantees
 
 ## Status
-Accepted (Updated: 2026-08-19)
+Accepted (Updated for v3.0.0)
 
 ## Date
-2026-08-19
+2026-08-19 (Updated: 2026-12-10)
 
 ## Context
-In domain-driven and distributed .NET applications, enumerations frequently need to be translated across boundaries:
-1. Between domain Enums and DTO Enums where member names match.
-2. Between domain Enums and external system Enums where member values match numerically (`ByValue`).
-3. Between systems with case differences (`ByName` with `IgnoreCase = true`).
-4. Between enums with renamed members requiring explicit translation tables (`[MapEnumValue]`).
-5. Between standalone enum conversion methods (`TargetEnum Map(SourceEnum source)`).
-6. Between underlying integer representations and Enums (`int <-> Enum`).
-7. Between textual strings and Enums (`string <-> Enum`).
 
-Mapping libraries that rely on runtime reflection or non-strict integer casting can quietly introduce runtime failures, undefined enum states, or bypass domain invariants when an enum member is added to one side but omitted on the other.
+Enumerations in distributed .NET systems cross domain, persistence, and API boundaries (`Enum -> Enum`, `[Flags]`, `int <-> Enum`, `Enum <-> string`). Unchecked casts on mismatched underlying values or undefined numeric strings silently corrupt domain state.
 
 ## Decision
 
-### 1. Enum Mapping Strategies (`EnumMappingStrategy`)
-EricksonLopez.Mapper supports two explicit enum strategies:
-- **`EnumMappingStrategy.ByName` (Default)**:
-  - Matches enum members by name.
-  - **Zero-Cost Gate 1 Cast**: When all source member names exist in the target enum with identical constant values, the generator emits an optimal direct cast: `(TargetEnum)(source.Property)`.
-  - **Switch Expression**: When values differ or explicit translations are defined, generates a pattern-matching `switch` expression.
-  - **`IgnoreCase = true`**: Enables case-insensitive matching across enum names.
-  - **`ELM014` Completeness**: If any source member name cannot be mapped to a target member under `StrictMapping = true`, a compile-time error `ELM014` is emitted. Under `StrictMapping = false`, an `ArgumentOutOfRangeException` fallback branch is emitted.
+### 1. `EnumMappingStrategy.ByName` (Default)
+- **Zero-Cost Gate 1 Cast**: When all source member names exist in the destination enum with identical constant values (and no `[MapEnumValue]` overrides exist), emits `(TargetEnum)(source.Property)`.
+- **Bitwise `[Flags]` Decomposition**: When both source and destination enums carry `[Flags]`, emits a zero-allocation bitwise decomposition checking undefined bits and throwing `ArgumentOutOfRangeException` on unmapped bits.
+- **Pattern-Matching `switch` Expression**: When underlying values differ or `[MapEnumValue]` overrides are present, emits an explicit `switch` expression whose fallback arm throws `global::System.ArgumentOutOfRangeException`.
+- **`IgnoreCase = true`**: Propagated to both `ByName` matching and `string -> Enum` parsing.
+- **`ELM014`**: Emits `Error` under `StrictMapping = true` and `Warning` under `StrictMapping = false` when a source member has no destination equivalent.
 
-- **`EnumMappingStrategy.ByValue`**:
-  - Matches enum members by numeric/integral value.
-  - Emits zero-overhead direct numeric cast: `(TargetEnum)(source.Property)`.
-  - **Strict Numeric Verification (`ELM014`)**: If the target enum lacks a member corresponding to any source numeric value under strict mapping, `ELM014` is emitted at compile time to protect against undefined enum states.
+### 2. `EnumMappingStrategy.ByValue`
+- **`[Flags]` Target Validation**: Validates combined bits against the destination enum's `definedMask`, throwing `InvalidOperationException` on undefined bits.
+- **Non-Flags Target Validation**: Emits `global::System.Enum.IsDefined<TDst>((TDst)(val)) ? ... : throw new global::System.InvalidOperationException(...)`.
+- **`ELM014`**: Emitted as `Error` under `StrictMapping = true` if source values lack matching target constants.
 
-### 2. Explicit Value Overrides (`[MapEnumValue]`)
-For enum members that have different names across schemas, `[MapEnumValue(sourceValue, targetValue)]` allows defining explicit translation pairs:
-```csharp
-[MapEnumValue(OrderState.InProgress, OrderStatusDto.Processing)]
-[MapEnumValue(OrderState.Done, OrderStatusDto.Completed)]
-public partial OrderStatusDto Map(OrderState state);
-```
+### 3. `Enum <-> string` and Integral Conversions
+- **`Enum -> string`**: Non-flags enums emit an exhaustive `switch` expression returning `nameof(...)` literals (0 B heap allocation); `[Flags]` enums and undefined values call `.ToString()`.
+- **`string -> Enum`**: Emits `Enum.Parse<TEnum>(value, ignoreCase)` followed by `Enum.IsDefined<TEnum>` (or `[Flags]` `definedMask` validation), throwing `ArgumentOutOfRangeException` on numeric strings like `"99999"` that do not correspond to defined enum members. Emits suppressible warning `ELM016`.
+- **`Integral <-> Enum`**: Direct compile-time casts (`(TargetEnum)(val)` / `(int)(val)`).
 
-### 3. Hierarchy and Configuration Precedence
-Enum mapping settings follow a deterministic hierarchical precedence:
-1. **Method Level**: `[EnumMappingStrategy]`, `[MapEnumValue]`
-2. **Class / Interface Level**: `[EnumMappingStrategy]`
-3. **Assembly Level**: `[assembly: MapperDefaults(EnumMappingStrategy = ..., EnumIgnoreCase = ...)]`
-
-### 4. Standalone Enum-to-Enum Mapper Methods
-Methods with signature `TargetEnum MethodName(SourceEnum source)` on `[Mapper]` interfaces or partial classes are directly generated as first-class enum translation methods.
-
-### 5. Integral and String Conversions
-- `int <-> Enum`: Direct compile-time explicit casts with zero runtime overhead.
-- `string <-> Enum`: Emits warning `ELM016` to alert developers to runtime parsing risks.
+### 4. Configuration Precedence
+$$\textbf{Method } (\texttt{[EnumMappingStrategy]}, \texttt{[MapEnumValue]}) > \textbf{Class/Interface} > \textbf{Assembly } (\texttt{[assembly: MapperDefaults]})$$
 
 ## Consequences
-### Positive
-- Zero runtime overhead, zero reflection, 100% Native AOT compatibility.
-- Full compile-time verification prevents missing enum variants from entering production.
-- Flexible configuration from assembly-wide defaults down to granular method-level overrides.
-- Fast zero-cost casts whenever member names and numeric values align.
 
-### Negative
-- Unmapped enum members require explicit configuration (`[MapEnumValue]`) or custom methods, enforcing strict correctness by design.
+### Positive
+- Zero silent corruption of `[Flags]` combinations or out-of-range numeric/string enum inputs.
+- Zero heap allocation on standard `Enum -> string` conversions.

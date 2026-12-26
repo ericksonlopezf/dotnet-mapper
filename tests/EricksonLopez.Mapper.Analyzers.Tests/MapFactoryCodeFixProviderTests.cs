@@ -1,7 +1,4 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,10 +7,6 @@ using EricksonLopez.Mapper.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
-using Microsoft.CodeAnalysis.CSharp.Testing;
-using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Testing;
-
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
 
@@ -21,46 +14,43 @@ namespace EricksonLopez.Mapper.Analyzers.Tests;
 
 public class MapFactoryCodeFixProviderTests
 {
+    private static DiagnosticDescriptor CreateDescriptor()
+        => CodeFixTestHelper.CreateDescriptor("ELM007", "Type '{0}' has multiple ambiguous constructors");
+
     [Fact]
-    public async Task RegisterCodeFixesAsync_WhenAmbiguousConstructor_ShouldAddMapFactoryAttribute()
+    public async Task RegisterCodeFixesAsync_WhenRealGeneratorEmitsELM007_ShouldAddMapFactoryAttributeAndCompileCleanly()
     {
-        var testCode = @"
+        var source = @"
+using EricksonLopez.Mapper;
+
 namespace TestNamespace;
 
-public class Source { public string Name { get; set; } }
-public class Dest { }
-
-public partial class MyMapper
+public class Source { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+public class Dest
 {
-    public partial Dest {|#0:Map|}(Source source);
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public Dest(int id, string name) { Id = id; Name = name; }
+    public Dest(string name, int id) { Id = id; Name = name; }
+    public static Dest Create(int id, string name) => new Dest(id, name);
 }
-";
 
-        var fixedCode = @"
-namespace TestNamespace;
-
-public class Source { public string Name { get; set; } }
-public class Dest { }
-
+[Mapper]
 public partial class MyMapper
 {
-    [EricksonLopez.Mapper.MapFactory(""Create"")]
     public partial Dest Map(Source source);
 }
 ";
-        var expected = new DiagnosticResult("ELM007", DiagnosticSeverity.Error)
-            .WithLocation(0)
-            .WithArguments("Dest");
+        var (actions, updatedText, postFixErrors) = await CodeFixTestHelper.RunRealGeneratorCodeFixAsync(
+            new MapFactoryCodeFixProvider(),
+            source,
+            "ELM007");
 
-        var test = new CSharpCodeFixTest<MockELM007Analyzer, MapFactoryCodeFixProvider, DefaultVerifier>
-        {
-            TestCode = testCode.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
-            FixedCode = fixedCode.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
-            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
-            CompilerDiagnostics = CompilerDiagnostics.None
-        };
-        test.ExpectedDiagnostics.Add(expected);
-        await test.RunAsync();
+        actions.Should().ContainSingle();
+        actions[0].Title.Should().Be("Add [MapFactory(\"Create\")]");
+        actions[0].EquivalenceKey.Should().Be("MapFactory_Create");
+        updatedText.Should().Contain("[MapFactory(\"Create\")]");
+        postFixErrors.Should().BeEmpty();
     }
 
     [Fact]
@@ -78,7 +68,7 @@ public partial class MyMapper
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
             sourceText: "namespace TestNamespace; public class MyClass { }",
-            descriptor: MockELM007Analyzer.AmbiguousConstructor,
+            descriptor: CreateDescriptor(),
             span: new TextSpan(25, 7),
             messageArgs: "Dest");
 
@@ -89,16 +79,36 @@ public partial class MyMapper
     public async Task RegisterCodeFixesAsync_WhenValidDiagnostic_RegistersExpectedCodeAction()
     {
         var provider = new MapFactoryCodeFixProvider();
+        string source = "namespace TestNamespace; public class Source {} public class Dest { public static Dest Create() => new Dest(); } public partial class MyMapper { public partial Dest Map(Source s); }";
+        int mapIndex = source.IndexOf("Map(Source", System.StringComparison.Ordinal);
+
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
-            sourceText: "namespace TestNamespace; public partial class MyMapper { public partial void Map(); }",
-            descriptor: MockELM007Analyzer.AmbiguousConstructor,
-            span: new TextSpan(77, 3),
+            sourceText: source,
+            descriptor: CreateDescriptor(),
+            span: new TextSpan(mapIndex, 3),
             messageArgs: "Dest");
 
         actions.Should().ContainSingle();
         actions[0].Title.Should().Be("Add [MapFactory(\"Create\")]");
         actions[0].EquivalenceKey.Should().Be("MapFactory_Create");
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixesAsync_WhenTargetHasNoFactoryMethod_ShouldNotRegisterCodeFix()
+    {
+        var provider = new MapFactoryCodeFixProvider();
+        string source = "namespace TestNamespace; public class Source {} public class Dest { } public partial class MyMapper { public partial Dest Map(Source s); }";
+        int mapIndex = source.IndexOf("Map(Source", System.StringComparison.Ordinal);
+
+        var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
+            provider,
+            sourceText: source,
+            descriptor: CreateDescriptor(),
+            span: new TextSpan(mapIndex, 3),
+            messageArgs: "Dest");
+
+        actions.Should().BeEmpty();
     }
 
     [Fact]
@@ -108,8 +118,8 @@ public partial class MyMapper
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
             sourceText: "namespace TestNamespace; public partial class MyMapper { private int _field; }",
-            descriptor: MockELM007Analyzer.AmbiguousConstructor,
-            span: new TextSpan(68, 6), // points to _field
+            descriptor: CreateDescriptor(),
+            span: new TextSpan(68, 6),
             messageArgs: "Dest");
 
         actions.Should().BeEmpty();
@@ -119,12 +129,14 @@ public partial class MyMapper
     public async Task CodeAction_WhenInvoked_ShouldAddMapFactoryAttributeWithCorrectArguments()
     {
         var provider = new MapFactoryCodeFixProvider();
-        string sourceText = "namespace TestNamespace; public partial class MyMapper { public partial void Map(); }";
+        string sourceText = "namespace TestNamespace; public class Source {} public class Dest { public static Dest Create() => new Dest(); } public partial class MyMapper { public partial Dest Map(Source s); }";
+        int mapIndex = sourceText.IndexOf("Map(Source", System.StringComparison.Ordinal);
+
         var actions = await CodeFixTestHelper.GetRegisteredCodeActionsAsync(
             provider,
             sourceText: sourceText,
-            descriptor: MockELM007Analyzer.AmbiguousConstructor,
-            span: new TextSpan(77, 3),
+            descriptor: CreateDescriptor(),
+            span: new TextSpan(mapIndex, 3),
             messageArgs: "Dest");
 
         actions.Should().ContainSingle();
@@ -141,13 +153,3 @@ public partial class MyMapper
         text.ToString().Should().Contain("[EricksonLopez.Mapper.MapFactory(\"Create\")]");
     }
 }
-
-
-
-
-
-
-
-
-
-

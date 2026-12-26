@@ -107,7 +107,7 @@ public partial class StatusMapper
     }
 
     [Fact]
-    public void StandaloneEnumMethod_ShouldGenerateDirectEnumMappingMethod()
+    public void Generate_WhenStandaloneEnumMethod_ShouldGenerateDirectEnumMappingMethod()
     {
         string source = @"
 public enum SourceColor { Red, Green, Blue }
@@ -188,7 +188,8 @@ public partial class StatusMapper
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         diagnostics.Should().Contain(d => d.Id == "ELM014" && d.Severity == DiagnosticSeverity.Warning);
-        output.Should().Contain("Status = (global::TestNamespace.TargetStatus)(source.Status)");
+        output.Should().Contain("(source.Status) switch");
+        output.Should().Contain("throw new global::System.ArgumentOutOfRangeException");
     }
 
     [Fact]

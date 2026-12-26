@@ -1,3 +1,4 @@
+# Copyright © Erickson Lopez. MIT License.
 # Top-most EditorConfig file
 root = true
 
@@ -59,12 +60,6 @@ dotnet_diagnostic.CA1305.severity = warning
 dotnet_diagnostic.CS0618.severity = error
 dotnet_diagnostic.CS0619.severity = error
 
-# CS0159 / CS159: The label cannot be found / invalid jump target
-dotnet_diagnostic.CS0159.severity = error
-
-# xUnit1051: Async fixture lifecycle
-dotnet_diagnostic.xUnit1051.severity = warning
-
 # Documentation rules (CS1591, CS1570, CS1572, CS1573, CS1574, CS1587)
 dotnet_diagnostic.CS1591.severity = warning
 dotnet_diagnostic.CS1570.severity = warning
@@ -73,27 +68,29 @@ dotnet_diagnostic.CS1573.severity = warning
 dotnet_diagnostic.CS1574.severity = warning
 dotnet_diagnostic.CS1587.severity = warning
 
+[src/**.cs]
+dotnet_diagnostic.CS1591.severity = warning
+dotnet_diagnostic.IDE1006.severity = warning
+dotnet_diagnostic.CA1707.severity = warning
+dotnet_diagnostic.CA1852.severity = warning
+dotnet_diagnostic.CA1305.severity = warning
+
 # ─── Test Files Configuration ───
-# Living specifications under Roy Osherove naming pattern (ADR-021)
+# Living specifications under Roy Osherove naming pattern (ADR-038)
 # Method_Scenario_ExpectedBehavior allows underscores in test method identifiers
 [tests/**.cs]
-dotnet_naming_rule.test_methods_should_follow_osherove_pattern.symbols = test_method_symbols
-dotnet_naming_rule.test_methods_should_follow_osherove_pattern.style = osherove_test_method_style
-dotnet_naming_rule.test_methods_should_follow_osherove_pattern.severity = suggestion
-
-dotnet_naming_symbols.test_method_symbols.applicable_kinds = method
-dotnet_naming_symbols.test_method_symbols.applicable_accessibilities = *
-dotnet_naming_style.osherove_test_method_style.capitalization = pascal_case
-dotnet_naming_style.osherove_test_method_style.word_separator = _
-
-dotnet_diagnostic.CA1707.severity = suggestion
-dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
 dotnet_diagnostic.CS1591.severity = none
 
 # ─── Benchmark & Sample Files Configuration ───
 [{benchmarks,samples}/**.cs]
-dotnet_diagnostic.CA1707.severity = suggestion
-dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
 dotnet_diagnostic.CS1591.severity = none
 
 

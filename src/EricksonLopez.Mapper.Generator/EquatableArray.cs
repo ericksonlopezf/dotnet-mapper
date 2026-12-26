@@ -3,7 +3,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace EricksonLopez.Mapper.Generator;
@@ -21,34 +20,34 @@ internal readonly struct EquatableArray<T> : IEquatable<EquatableArray<T>>, IRea
         _underlyingArray = underlyingArray;
     }
 
+    private ImmutableArray<T> Normalized => _underlyingArray.IsDefault ? ImmutableArray<T>.Empty : _underlyingArray;
+
     public static EquatableArray<T> Empty => new(ImmutableArray<T>.Empty);
 
-    public T this[int index] => _underlyingArray[index];
+    public T this[int index] => Normalized[index];
 
-    public int Count => _underlyingArray.IsDefault ? 0 : _underlyingArray.Length;
+    public int Count => Normalized.Length;
 
     public bool IsDefault => _underlyingArray.IsDefault;
+
+    public ReadOnlySpan<T> AsSpan() => Normalized.AsSpan();
 
     public ImmutableArray<T> AsImmutableArray() => _underlyingArray;
 
     public bool Equals(EquatableArray<T> other)
-    {
-        if (IsDefault && other.IsDefault) return true;
-        if (IsDefault || other.IsDefault) return false;
-
-        return _underlyingArray.SequenceEqual(other._underlyingArray);
-    }
+        => Normalized.SequenceEqual(other.Normalized);
 
     public override bool Equals(object? obj) => obj is EquatableArray<T> other && Equals(other);
 
     public override int GetHashCode()
     {
-        if (IsDefault) return 0;
+        var array = Normalized;
+        if (array.Length == 0) return 0;
 
         unchecked
         {
             int hash = 17;
-            foreach (var item in _underlyingArray)
+            foreach (var item in array)
             {
                 hash = hash * 31 + (item == null ? 0 : item.GetHashCode());
             }
@@ -56,11 +55,10 @@ internal readonly struct EquatableArray<T> : IEquatable<EquatableArray<T>>, IRea
         }
     }
 
-    public IEnumerator<T> GetEnumerator() => (_underlyingArray.IsDefault ? ImmutableArray<T>.Empty : _underlyingArray).AsEnumerable().GetEnumerator();
+    public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)Normalized).GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public static implicit operator EquatableArray<T>(ImmutableArray<T> array) => new(array);
     public static implicit operator ImmutableArray<T>(EquatableArray<T> array) => array.AsImmutableArray();
 }
-

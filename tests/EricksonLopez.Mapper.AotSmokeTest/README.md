@@ -27,7 +27,7 @@ dotnet publish tests/EricksonLopez.Mapper.AotSmokeTest/ -c Release -r win-x64
 dotnet publish tests/EricksonLopez.Mapper.AotSmokeTest/ -c Release -r linux-x64
 
 # Direct execution of the generated native binary:
-./tests/EricksonLopez.Mapper.AotSmokeTest/bin/Release/net8.0/win-x64/publish/EricksonLopez.Mapper.AotSmokeTest.exe
+./tests/EricksonLopez.Mapper.AotSmokeTest/bin/Release/net10.0/win-x64/publish/EricksonLopez.Mapper.AotSmokeTest.exe
 ```
 
 ---

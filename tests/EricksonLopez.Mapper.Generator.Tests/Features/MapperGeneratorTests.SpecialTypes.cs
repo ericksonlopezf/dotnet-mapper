@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
+using EricksonLopez.Mapper.Generator.Tests.Infrastructure;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -44,6 +45,7 @@ public partial class MyMapper
     {
         var source = @"
 namespace TestNamespace;
+[ValueObject]
 public readonly record struct UserId(Guid Value);
 public class Source { public Guid Id { get; set; } }
 public class Dest { public UserId Id { get; set; } }
@@ -61,6 +63,7 @@ public partial class Mapper
     {
         var source = @"
 namespace TestNamespace;
+[ValueObject]
 public readonly record struct UserId(Guid Value);
 public class Source { public UserId Id { get; set; } }
 public class Dest { public Guid Id { get; set; } }
@@ -225,11 +228,24 @@ public partial class Mapper
     {
         var source = @"using EricksonLopez.Mapper;
 [assembly: EricksonLopez.Mapper.GenerateMapperRegistration]
-namespace TestNamespace;
-public class Source { public string Name { get; set; } }
-public class Dest { public string Name { get; set; } }
-[Mapper]
-public partial class Mapper { public partial Dest Map(Source source); }";
+namespace Microsoft.Extensions.DependencyInjection
+{
+    public interface IServiceCollection { }
+}
+namespace Microsoft.Extensions.DependencyInjection.Extensions
+{
+    public static class ServiceCollectionDescriptorExtensions
+    {
+        public static void TryAddSingleton<T>(this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services) where T : class { }
+    }
+}
+namespace TestNamespace
+{
+    public class Source { public string Name { get; set; } }
+    public class Dest { public string Name { get; set; } }
+    [Mapper]
+    public partial class Mapper { public partial Dest Map(Source source); }
+}";
         await RunGeneratorAndVerify(source);
     }
 
@@ -238,13 +254,26 @@ public partial class Mapper { public partial Dest Map(Source source); }";
     {
         var source = @"
 [assembly: EricksonLopez.Mapper.GenerateMapperRegistration]
-namespace TestNamespace;
-public class Source { public string Name { get; set; } }
-public class Dest { public string Name { get; set; } }
-[Mapper]
-public partial class Mapper
+namespace Microsoft.Extensions.DependencyInjection
 {
-    public partial Dest Map(Source source);
+    public interface IServiceCollection { }
+}
+namespace Microsoft.Extensions.DependencyInjection.Extensions
+{
+    public static class ServiceCollectionDescriptorExtensions
+    {
+        public static void TryAddSingleton<T>(this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services) where T : class { }
+    }
+}
+namespace TestNamespace
+{
+    public class Source { public string Name { get; set; } }
+    public class Dest { public string Name { get; set; } }
+    [Mapper]
+    public partial class Mapper
+    {
+        public partial Dest Map(Source source);
+    }
 }
 ";
         await RunGeneratorAndVerify(source);
@@ -277,6 +306,7 @@ public struct ExplicitCastDest
     private ExplicitCastDest(int inner) { Inner = inner; }
     public static explicit operator ExplicitCastDest(int i) => new ExplicitCastDest(i);
 }
+[ValueObject]
 public readonly record struct UserId(Guid Value);
 public class Source { public int CastVal { get; set; } public Guid Id { get; set; } public int[] Array { get; set; } public List<string> FallbackGen { get; set; } }
 public class Dest { public ExplicitCastDest CastVal { get; set; } public UserId Id { get; set; } public System.Collections.Immutable.ImmutableArray<int> Array { get; set; } public System.Collections.Immutable.ImmutableArray<string> FallbackGen { get; set; } }
@@ -500,41 +530,57 @@ public partial class DateMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("Timestamp = (source.Timestamp).DateTime");
+        diagnostics.Should().Contain(d => d.Id == "ELM030" && d.Severity == DiagnosticSeverity.Warning);
+        output.Should().Contain("Timestamp = (source.Timestamp).UtcDateTime");
     }
 
     [Fact]
-    public void DependencyInjectionRegistration_WhenAttributePresent_ShouldRegisterSingletonMappersAndTransientConverters()
+    public void DependencyInjectionRegistration_WhenAttributePresent_ShouldRegisterSingletonMappersAndNotConverters()
     {
         string source = @"
 [assembly: EricksonLopez.Mapper.GenerateMapperRegistration]
-namespace TestNamespace;
-
-public class Source { public string Name { get; set; } = string.Empty; }
-public class Dest { public string Name { get; set; } = string.Empty; }
-public class CustomConverter : IConverter<Source, Dest>
+namespace Microsoft.Extensions.DependencyInjection
 {
-    public Dest Convert(Source source) => new Dest { Name = source.Name };
+    public interface IServiceCollection { }
 }
-
-[Mapper]
-public partial class InstanceMapper
+namespace Microsoft.Extensions.DependencyInjection.Extensions
 {
-    [UseConverter(typeof(CustomConverter))]
-    public partial Dest Map(Source source);
+    public static class ServiceCollectionDescriptorExtensions
+    {
+        public static void TryAddSingleton<T>(this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services) where T : class { }
+    }
 }
-
-[Mapper]
-public static partial class StaticMapper
+namespace TestNamespace
 {
-    public static partial Dest MapStatic(Source source);
+    public class Source { public string Name { get; set; } = string.Empty; }
+    public class Dest { public string Name { get; set; } = string.Empty; }
+    public class CustomConverter : IConverter<Source, Dest>
+    {
+        public Dest Convert(Source source) => new Dest { Name = source.Name };
+    }
+
+    [Mapper]
+    public partial class InstanceMapper
+    {
+        [UseConverter(typeof(CustomConverter))]
+        public partial Dest Map(Source source);
+    }
+
+    [Mapper]
+    public static partial class StaticMapper
+    {
+        public static partial Dest MapStatic(Source source);
+    }
 }
 ";
-        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
+        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("services.AddSingleton<TestNamespace.InstanceMapper>();");
-        output.Should().Contain("services.AddTransient<global::TestNamespace.CustomConverter>();");
-        output.Should().NotContain("services.AddSingleton<TestNamespace.StaticMapper>();");
+        output.Should().Contain("AddTestsAssemblyMappers");
+        output.Should().Contain("services.TryAddSingleton<global::TestNamespace.InstanceMapper>();");
+        output.Should().NotContain("AddTransient");
+        output.Should().NotContain("TryAddTransient");
+        output.Should().NotContain("CustomConverter>();");
+        output.Should().NotContain("StaticMapper>();");
     }
 
     [Fact]
@@ -554,48 +600,57 @@ public partial class InstanceMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().NotContain("AddGeneratedMappers");
+        output.Should().NotContain("AddTestsAssemblyMappers");
         output.Should().NotContain("MapperServiceCollectionExtensions");
     }
 
     [Fact]
-    public void DependencyInjectionRegistration_WhenMultipleMappersShareSameCustomConverter_ShouldDeduplicateTransientRegistrations()
+    public void DependencyInjectionRegistration_WhenMultipleMappersShareSameCustomConverter_ShouldNotEmitConverterRegistrations()
     {
         string source = @"
 [assembly: EricksonLopez.Mapper.GenerateMapperRegistration]
-namespace TestNamespace;
-
-public class Source { public string Name { get; set; } = string.Empty; }
-public class Dest { public string Name { get; set; } = string.Empty; }
-public class SharedConverter : IConverter<Source, Dest>
+namespace Microsoft.Extensions.DependencyInjection
 {
-    public Dest Convert(Source source) => new Dest { Name = source.Name };
+    public interface IServiceCollection { }
 }
-
-[Mapper]
-public partial class MapperOne
+namespace Microsoft.Extensions.DependencyInjection.Extensions
 {
-    [UseConverter(typeof(SharedConverter))]
-    public partial Dest Map1(Source source);
+    public static class ServiceCollectionDescriptorExtensions
+    {
+        public static void TryAddSingleton<T>(this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services) where T : class { }
+    }
 }
-
-[Mapper]
-public partial class MapperTwo
+namespace TestNamespace
 {
-    [UseConverter(typeof(SharedConverter))]
-    public partial Dest Map2(Source source);
+    public class Source { public string Name { get; set; } = string.Empty; }
+    public class Dest { public string Name { get; set; } = string.Empty; }
+    public class SharedConverter : IConverter<Source, Dest>
+    {
+        public Dest Convert(Source source) => new Dest { Name = source.Name };
+    }
+
+    [Mapper]
+    public partial class MapperOne
+    {
+        [UseConverter(typeof(SharedConverter))]
+        public partial Dest Map1(Source source);
+    }
+
+    [Mapper]
+    public partial class MapperTwo
+    {
+        [UseConverter(typeof(SharedConverter))]
+        public partial Dest Map2(Source source);
+    }
 }
 ";
-        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
+        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("services.AddSingleton<TestNamespace.MapperOne>();");
-        output.Should().Contain("services.AddSingleton<TestNamespace.MapperTwo>();");
-
-        // Should contain AddTransient for SharedConverter exactly once
-        int firstIndex = output.IndexOf("services.AddTransient<global::TestNamespace.SharedConverter>();", StringComparison.Ordinal);
-        firstIndex.Should().BeGreaterThan(-1);
-        int secondIndex = output.IndexOf("services.AddTransient<global::TestNamespace.SharedConverter>();", firstIndex + 1, StringComparison.Ordinal);
-        secondIndex.Should().Be(-1, "Shared custom converter should only be registered once in DI container");
+        output.Should().Contain("services.TryAddSingleton<global::TestNamespace.MapperOne>();");
+        output.Should().Contain("services.TryAddSingleton<global::TestNamespace.MapperTwo>();");
+        output.Should().NotContain("AddTransient");
+        output.Should().NotContain("TryAddTransient");
+        output.Should().NotContain("SharedConverter>();");
     }
 }
 

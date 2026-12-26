@@ -13,7 +13,7 @@ namespace EricksonLopez.Mapper.DomainPrimitives.Tests;
 /// </summary>
 public sealed class DomainPrimitiveConvertersTests
 {
-    private sealed record CustomerId(Guid Value) : IStrongId<CustomerId, Guid>
+    private readonly record struct CustomerId(Guid Value) : IStrongId<CustomerId, Guid>
     {
         public bool IsDefault => Value == Guid.Empty;
         public static string PrimitiveName => "CustomerId";
@@ -27,10 +27,10 @@ public sealed class DomainPrimitiveConvertersTests
             return true;
         }
 
-        public int CompareTo(CustomerId? other) => other is null ? 1 : Value.CompareTo(other.Value);
+        public int CompareTo(CustomerId other) => Value.CompareTo(other.Value);
     }
 
-    private sealed record EmailAddress(string Value) : IDomainPrimitive<EmailAddress, string>
+    private readonly record struct EmailAddress(string Value) : IDomainPrimitive<EmailAddress, string>
     {
         public bool IsDefault => string.IsNullOrEmpty(Value);
         public static string PrimitiveName => "EmailAddress";
@@ -42,7 +42,7 @@ public sealed class DomainPrimitiveConvertersTests
             return true;
         }
 
-        public int CompareTo(EmailAddress? other) => string.Compare(Value, other?.Value, StringComparison.Ordinal);
+        public int CompareTo(EmailAddress other) => string.Compare(Value, other.Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -58,11 +58,11 @@ public sealed class DomainPrimitiveConvertersTests
     }
 
     [Fact]
-    public void StrongIdToValueConverter_WhenSourceNull_ShouldThrowArgumentNullException()
+    public void StrongIdToValueConverter_WhenDefaultStrongIdProvided_ShouldReturnDefaultValue()
     {
         var converter = new StrongIdToValueConverter<CustomerId, Guid>();
-        var act = () => converter.Convert(null!);
-        act.Should().Throw<ArgumentNullException>().WithParameterName("source");
+        var result = converter.Convert(default);
+        result.Should().Be(Guid.Empty);
     }
 
     [Fact]
@@ -89,22 +89,22 @@ public sealed class DomainPrimitiveConvertersTests
     }
 
     [Fact]
-    public void DomainPrimitiveToValueConverter_WhenSourceNull_ShouldThrowArgumentNullException()
+    public void DomainPrimitiveToValueConverter_WhenDefaultGuidPrimitiveProvided_ShouldReturnEmptyGuid()
     {
         var converter = new DomainPrimitiveToValueConverter<CustomerId, Guid>();
-        var act = () => converter.Convert(null!);
-        act.Should().Throw<ArgumentNullException>().WithParameterName("source");
+        var result = converter.Convert(default);
+        result.Should().Be(Guid.Empty);
     }
 
     [Fact]
-    public void DomainPrimitiveToValueConverter_WhenEmailSourceNull_ShouldThrowArgumentNullException()
+    public void DomainPrimitiveToValueConverter_WhenDefaultStringPrimitiveProvided_ShouldReturnNull()
     {
         var converter = new DomainPrimitiveToValueConverter<EmailAddress, string>();
-        var act = () => converter.Convert(null!);
-        act.Should().Throw<ArgumentNullException>().WithParameterName("source");
+        var result = converter.Convert(default);
+        result.Should().BeNull();
     }
 
-    private sealed record ValidatedEmail(string Value) : IDomainPrimitive<ValidatedEmail, string>
+    private readonly record struct ValidatedEmail(string Value) : IDomainPrimitive<ValidatedEmail, string>
     {
         public bool IsDefault => string.IsNullOrEmpty(Value);
         public static string PrimitiveName => "ValidatedEmail";
@@ -120,7 +120,7 @@ public sealed class DomainPrimitiveConvertersTests
         {
             if (string.IsNullOrWhiteSpace(value) || !value.Contains("@"))
             {
-                result = default!;
+                result = default;
                 validationError = new PrimitiveError("Email.Invalid", "Invalid email format");
                 return false;
             }
@@ -129,10 +129,43 @@ public sealed class DomainPrimitiveConvertersTests
             return true;
         }
 
-        public int CompareTo(ValidatedEmail? other) => string.Compare(Value, other?.Value, StringComparison.Ordinal);
+        public int CompareTo(ValidatedEmail other) => string.Compare(Value, other.Value, StringComparison.Ordinal);
     }
 
-#if NET7_0_OR_GREATER
+    private readonly record struct StructCustomerId(Guid Value) : IStrongId<StructCustomerId, Guid>
+    {
+        public bool IsDefault => Value == Guid.Empty;
+        public static string PrimitiveName => "StructCustomerId";
+        public static StructCustomerId Create() => new(Guid.NewGuid());
+        public static StructCustomerId Empty => new(Guid.Empty);
+        public static StructCustomerId Create(Guid value) => new(value);
+        public static bool TryCreate(Guid value, out StructCustomerId result, out PrimitiveError validationError)
+        {
+            result = new StructCustomerId(value);
+            validationError = default;
+            return true;
+        }
+
+        public int CompareTo(StructCustomerId other) => Value.CompareTo(other.Value);
+    }
+
+    private readonly record struct StringStrongId(string Value) : IStrongId<StringStrongId, string>
+    {
+        public bool IsDefault => string.IsNullOrEmpty(Value);
+        public static string PrimitiveName => "StringStrongId";
+        public static StringStrongId Create() => new(Guid.NewGuid().ToString("N"));
+        public static StringStrongId Empty => new(string.Empty);
+        public static StringStrongId Create(string value) => new(value);
+        public static bool TryCreate(string value, out StringStrongId result, out PrimitiveError validationError)
+        {
+            result = new StringStrongId(value);
+            validationError = default;
+            return true;
+        }
+
+        public int CompareTo(StringStrongId other) => string.Compare(Value, other.Value, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// <see cref="ValueToDomainPrimitiveConverter{TValue, TPrimitive}"/> leverages C# 11 static abstract interface
     /// members (<see cref="IDomainPrimitive{TSelf, TValue}.Create(TValue)"/>) introduced in .NET 7+.
@@ -177,7 +210,7 @@ public sealed class DomainPrimitiveConvertersTests
         result.Value.Should().Be("user@example.com");
     }
 
-    private sealed record OrderNumber(long Value) : IStrongId<OrderNumber, long>
+    private readonly record struct OrderNumber(long Value) : IStrongId<OrderNumber, long>
     {
         public bool IsDefault => Value == 0;
         public static string PrimitiveName => "OrderNumber";
@@ -190,7 +223,7 @@ public sealed class DomainPrimitiveConvertersTests
             validationError = default;
             return true;
         }
-        public int CompareTo(OrderNumber? other) => other is null ? 1 : Value.CompareTo(other.Value);
+        public int CompareTo(OrderNumber other) => Value.CompareTo(other.Value);
     }
 
     [Fact]
@@ -242,5 +275,85 @@ public sealed class DomainPrimitiveConvertersTests
         result.Should().NotBeNull();
         result.Value.Should().Be("admin@domain.com");
     }
-#endif
+
+    [Fact]
+    public void ValueToStrongIdConverter_WhenValidGuidProvided_ShouldInstantiateStrongId()
+    {
+        var converter = new ValueToStrongIdConverter<Guid, CustomerId>();
+        var guid = Guid.NewGuid();
+
+        var result = converter.Convert(guid);
+
+        result.Should().NotBeNull();
+        result.Value.Should().Be(guid);
+    }
+
+    [Fact]
+    public void ValueToStrongIdConverter_WhenNumericLongProvided_ShouldInstantiateStrongId()
+    {
+        var converter = new ValueToStrongIdConverter<long, OrderNumber>();
+        var result = converter.Convert(9876543210L);
+
+        result.Should().NotBeNull();
+        result.Value.Should().Be(9876543210L);
+    }
+
+    [Fact]
+    public void ValueToStrongIdConverter_WhenReferenceTypeSourceNull_ShouldThrowArgumentNullException()
+    {
+        var converter = new ValueToStrongIdConverter<string, StringStrongId>();
+        var act = () => converter.Convert(null!);
+        act.Should().Throw<ArgumentNullException>().WithParameterName("source");
+    }
+
+    [Fact]
+    public void ValueToStrongIdConverter_WhenValidStringProvided_ShouldInstantiateStrongId()
+    {
+        var converter = new ValueToStrongIdConverter<string, StringStrongId>();
+        var result = converter.Convert("ORD-001");
+
+        result.Should().NotBeNull();
+        result.Value.Should().Be("ORD-001");
+    }
+
+    [Fact]
+    public void ValueToStrongIdConverter_WhenStructStrongIdRoundTripped_ShouldPreserveValue()
+    {
+        var toId = new ValueToStrongIdConverter<Guid, StructCustomerId>();
+        var toValue = new StrongIdToValueConverter<StructCustomerId, Guid>();
+        var guid = Guid.NewGuid();
+
+        var id = toId.Convert(guid);
+        var roundTripped = toValue.Convert(id);
+
+        id.Value.Should().Be(guid);
+        roundTripped.Should().Be(guid);
+    }
+
+    [Fact]
+    public void StrongIdConverters_WhenDefaultStructStrongIdConverted_ShouldNotThrow()
+    {
+        var toId = new ValueToStrongIdConverter<Guid, StructCustomerId>();
+        var toValue = new StrongIdToValueConverter<StructCustomerId, Guid>();
+        var domToValue = new DomainPrimitiveToValueConverter<StructCustomerId, Guid>();
+
+        var id = toId.Convert(Guid.Empty);
+        var value1 = toValue.Convert(default);
+        var value2 = domToValue.Convert(StructCustomerId.Empty);
+
+        id.Should().Be(StructCustomerId.Empty);
+        value1.Should().Be(Guid.Empty);
+        value2.Should().Be(Guid.Empty);
+    }
+
+    [Fact]
+    public void ValueToStrongIdConverter_WhenInvokedViaIConverterInterface_ShouldPolymorphicallyExecute()
+    {
+        IConverter<Guid, StructCustomerId> converter = new ValueToStrongIdConverter<Guid, StructCustomerId>();
+        var guid = Guid.NewGuid();
+
+        var result = converter.Convert(guid);
+
+        result.Value.Should().Be(guid);
+    }
 }

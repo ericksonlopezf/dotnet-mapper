@@ -31,7 +31,7 @@ public partial class UserMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("Status = \"ACTIVE\"");
+        output.Should().Contain("Status = (\"ACTIVE\")");
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public partial class UserMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("CreatedAt = System.DateTime.UtcNow");
+        output.Should().Contain("CreatedAt = (System.DateTime.UtcNow)");
     }
 
     [Fact]
@@ -80,6 +80,6 @@ public partial class UserMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("new global::TestNamespace.Target(source.Id, \"Admin\")");
+        output.Should().Contain("new global::TestNamespace.Target(source.Id, (\"Admin\"))");
     }
 }

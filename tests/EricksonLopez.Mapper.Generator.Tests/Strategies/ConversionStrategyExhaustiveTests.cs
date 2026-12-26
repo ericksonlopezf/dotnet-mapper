@@ -108,10 +108,11 @@ public partial class FloatWideningMapper
 ";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
+        diagnostics.Should().ContainSingle(d => d.Id == "ELM015");
         output.Should().Contain("ByteToFloat = source.ByteVal");
         output.Should().Contain("ShortToDouble = source.ShortVal");
         output.Should().Contain("IntToDouble = source.IntVal");
-        output.Should().Contain("LongToDouble = source.LongVal");
+        output.Should().Contain("LongToDouble = (double)(source.LongVal)");
         output.Should().Contain("FloatToDouble = source.FloatVal");
     }
 
@@ -153,11 +154,11 @@ public partial class NarrowingMapper
 ";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
         diagnostics.Should().Contain(d => d.Id == "ELM015");
-        output.Should().Contain("LongToInt = (int)(source.LongVal)");
-        output.Should().Contain("IntToShort = (short)(source.IntVal)");
-        output.Should().Contain("ShortToByte = (byte)(source.ShortVal)");
+        output.Should().Contain("LongToInt = checked((int)(source.LongVal))");
+        output.Should().Contain("IntToShort = checked((short)(source.IntVal))");
+        output.Should().Contain("ShortToByte = checked((byte)(source.ShortVal))");
         output.Should().Contain("DoubleToFloat = (float)(source.DoubleVal)");
-        output.Should().Contain("DecimalToInt = (int)(source.DecimalVal)");
+        output.Should().Contain("DecimalToInt = checked((int)(source.DecimalVal))");
     }
 
     [Fact]
@@ -254,9 +255,9 @@ public partial class NarrowingMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         diagnostics.Where(d => d.Id == "ELM015" && d.Severity == DiagnosticSeverity.Warning).Should().HaveCount(3);
-        output.Should().Contain("LongVal = (short)(source.LongVal)");
+        output.Should().Contain("LongVal = checked((short)(source.LongVal))");
         output.Should().Contain("DoubleVal = (float)(source.DoubleVal)");
-        output.Should().Contain("DecimalVal = (int)(source.DecimalVal)");
+        output.Should().Contain("DecimalVal = checked((int)(source.DecimalVal))");
     }
 
     [Fact]
@@ -376,8 +377,8 @@ public partial class AllWideningMapper
         output.Should().Contain("UShortToInt = source.UShortVal");
         output.Should().Contain("IntToLong = source.IntVal");
         output.Should().Contain("UIntToLong = source.UIntVal");
-        output.Should().Contain("LongToFloat = source.LongVal");
-        output.Should().Contain("ULongToFloat = source.ULongVal");
+        output.Should().Contain("LongToFloat = (float)(source.LongVal)");
+        output.Should().Contain("ULongToFloat = (float)(source.ULongVal)");
         output.Should().Contain("FloatToDouble = source.FloatVal");
     }
 
@@ -459,27 +460,28 @@ public partial class AllNarrowingMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        diagnostics.Where(d => d.Id == "ELM015" && d.Severity == DiagnosticSeverity.Warning).Should().HaveCount(20);
-        output.Should().Contain("LongToInt = (int)(source.LongVal)");
-        output.Should().Contain("LongToShort = (short)(source.LongVal)");
-        output.Should().Contain("LongToByte = (byte)(source.LongVal)");
-        output.Should().Contain("IntToShort = (short)(source.IntVal)");
-        output.Should().Contain("IntToByte = (byte)(source.IntVal)");
-        output.Should().Contain("IntToSByte = (sbyte)(source.IntVal)");
-        output.Should().Contain("IntToUShort = (ushort)(source.IntVal)");
-        output.Should().Contain("ShortToByte = (byte)(source.ShortVal)");
-        output.Should().Contain("ShortToSByte = (sbyte)(source.ShortVal)");
+        diagnostics.Where(d => d.Id == "ELM015" && d.Severity == DiagnosticSeverity.Warning).Should().HaveCount(18);
+        diagnostics.Where(d => d.Id == "ELM025" && d.Severity == DiagnosticSeverity.Warning).Should().HaveCount(2);
+        output.Should().Contain("LongToInt = checked((int)(source.LongVal))");
+        output.Should().Contain("LongToShort = checked((short)(source.LongVal))");
+        output.Should().Contain("LongToByte = checked((byte)(source.LongVal))");
+        output.Should().Contain("IntToShort = checked((short)(source.IntVal))");
+        output.Should().Contain("IntToByte = checked((byte)(source.IntVal))");
+        output.Should().Contain("IntToSByte = checked((sbyte)(source.IntVal))");
+        output.Should().Contain("IntToUShort = checked((ushort)(source.IntVal))");
+        output.Should().Contain("ShortToByte = checked((byte)(source.ShortVal))");
+        output.Should().Contain("ShortToSByte = checked((sbyte)(source.ShortVal))");
         output.Should().Contain("DoubleToFloat = (float)(source.DoubleVal)");
-        output.Should().Contain("DoubleToDecimal = (decimal)(source.DoubleVal)");
-        output.Should().Contain("DoubleToLong = (long)(source.DoubleVal)");
-        output.Should().Contain("DoubleToInt = (int)(source.DoubleVal)");
-        output.Should().Contain("FloatToDecimal = (decimal)(source.FloatVal)");
-        output.Should().Contain("FloatToLong = (long)(source.FloatVal)");
-        output.Should().Contain("FloatToInt = (int)(source.FloatVal)");
+        output.Should().Contain("DoubleToDecimal = checked((decimal)(source.DoubleVal))");
+        output.Should().Contain("DoubleToLong = checked((long)(source.DoubleVal))");
+        output.Should().Contain("DoubleToInt = checked((int)(source.DoubleVal))");
+        output.Should().Contain("FloatToDecimal = checked((decimal)(source.FloatVal))");
+        output.Should().Contain("FloatToLong = checked((long)(source.FloatVal))");
+        output.Should().Contain("FloatToInt = checked((int)(source.FloatVal))");
         output.Should().Contain("DecimalToDouble = (double)(source.DecimalVal)");
         output.Should().Contain("DecimalToFloat = (float)(source.DecimalVal)");
-        output.Should().Contain("DecimalToLong = (long)(source.DecimalVal)");
-        output.Should().Contain("DecimalToInt = (int)(source.DecimalVal)");
+        output.Should().Contain("DecimalToLong = checked((long)(source.DecimalVal))");
+        output.Should().Contain("DecimalToInt = checked((int)(source.DecimalVal))");
     }
 
     [Fact]
@@ -500,7 +502,7 @@ public partial class NullableNarrowingMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         diagnostics.Should().ContainSingle(d => d.Id == "ELM015" && d.Severity == DiagnosticSeverity.Warning);
-        output.Should().Contain("Amount = (int)(source.Amount)");
+        output.Should().Contain("Amount = checked((int)(source.Amount))");
     }
 }
 

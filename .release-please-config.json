@@ -28,6 +28,8 @@
     ".": {
       "release-type": "simple",
       "package-name": "EricksonLopez.Mapper",
+      "release-as": "3.0.0",
+      "skip-changelog": true,
       "changelog-path": "CHANGELOG.md"
     }
   },

@@ -1,0 +1,13 @@
+#nullable enable
+EricksonLopez.Mapper.DomainPrimitives.DomainPrimitiveToValueConverter<TPrimitive, TValue>
+EricksonLopez.Mapper.DomainPrimitives.DomainPrimitiveToValueConverter<TPrimitive, TValue>.Convert(TPrimitive source) -> TValue
+EricksonLopez.Mapper.DomainPrimitives.DomainPrimitiveToValueConverter<TPrimitive, TValue>.DomainPrimitiveToValueConverter() -> void
+EricksonLopez.Mapper.DomainPrimitives.StrongIdToValueConverter<TStrongId, TValue>
+EricksonLopez.Mapper.DomainPrimitives.StrongIdToValueConverter<TStrongId, TValue>.Convert(TStrongId source) -> TValue
+EricksonLopez.Mapper.DomainPrimitives.StrongIdToValueConverter<TStrongId, TValue>.StrongIdToValueConverter() -> void
+EricksonLopez.Mapper.DomainPrimitives.ValueToDomainPrimitiveConverter<TValue, TPrimitive>
+EricksonLopez.Mapper.DomainPrimitives.ValueToDomainPrimitiveConverter<TValue, TPrimitive>.Convert(TValue source) -> TPrimitive
+EricksonLopez.Mapper.DomainPrimitives.ValueToDomainPrimitiveConverter<TValue, TPrimitive>.ValueToDomainPrimitiveConverter() -> void
+EricksonLopez.Mapper.DomainPrimitives.ValueToStrongIdConverter<TValue, TStrongId>
+EricksonLopez.Mapper.DomainPrimitives.ValueToStrongIdConverter<TValue, TStrongId>.Convert(TValue source) -> TStrongId
+EricksonLopez.Mapper.DomainPrimitives.ValueToStrongIdConverter<TValue, TStrongId>.ValueToStrongIdConverter() -> void

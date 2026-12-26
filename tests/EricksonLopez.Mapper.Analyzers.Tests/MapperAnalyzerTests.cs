@@ -16,7 +16,6 @@ using VerifyCS = Microsoft.CodeAnalysis.CSharp.Testing.CSharpAnalyzerVerifier<
 
 namespace EricksonLopez.Mapper.Analyzers.Tests
 {
-    /// <summary>Contains unit tests that verify the diagnostic reporting behavior of <see cref="EricksonLopez.Mapper.Analyzers.MapperAnalyzer"/>.</summary>
     public class MapperAnalyzerTests
     {
         private static async Task VerifyMapperAnalyzerAsync(string testCode, params DiagnosticResult[] expected)
@@ -162,7 +161,7 @@ namespace TestNamespace
         }
 
         [Fact]
-        public async Task Analyze_WhenInterfaceIsNotPartial_ShouldEmitELM012()
+        public async Task Analyze_WhenInterfaceIsNotPartial_ShouldNotEmitELM012()
         {
             var testCode = @"
 namespace TestNamespace
@@ -175,8 +174,7 @@ namespace TestNamespace
     }
 }";
 
-            var expected = VerifyCS.Diagnostic("ELM012").WithLocation(7, 22).WithMessage("Mapper class 'IMyMapper' must be declared as partial");
-            await VerifyMapperAnalyzerAsync(testCode, expected);
+            await VerifyMapperAnalyzerAsync(testCode);
         }
 
         [Fact]
@@ -211,7 +209,7 @@ namespace TestNamespace
         }
 
         [Fact]
-        public async Task Analyze_WhenInterfaceHasMultipleAttributesIncludingMapper_ShouldEmitELM012()
+        public async Task Analyze_WhenClassHasMultipleAttributesIncludingMapper_ShouldEmitELM012()
         {
             var testCode = @"
 namespace TestNamespace
@@ -220,12 +218,12 @@ namespace TestNamespace
     using EricksonLopez.Mapper;
 
     [Obsolete, Mapper]
-    public interface IMyMapper
+    public class MyMapper
     {
     }
 }";
 
-            var expected = VerifyCS.Diagnostic("ELM012").WithLocation(8, 22).WithMessage("Mapper class 'IMyMapper' must be declared as partial");
+            var expected = VerifyCS.Diagnostic("ELM012").WithLocation(8, 18).WithMessage("Mapper class 'MyMapper' must be declared as partial");
             await VerifyMapperAnalyzerAsync(testCode, expected);
         }
 
@@ -545,6 +543,105 @@ public class StandaloneClass
     }
 }";
             await VerifyCS.VerifyAnalyzerAsync(testCode);
+        }
+
+        [Fact]
+        public async Task ANA_002_LocalVariableNamedDynamic_ShouldNotEmitELM009()
+        {
+            var testCode = @"
+namespace TestNamespace
+{
+    using EricksonLopez.Mapper;
+
+    [Mapper]
+    public partial class SafeMapper
+    {
+        public void Map()
+        {
+            bool dynamic = false;
+            _ = dynamic;
+        }
+    }
+}";
+            await VerifyMapperAnalyzerAsync(testCode);
+        }
+
+        [Fact]
+        public async Task ANA_002_UsingStaticActivator_CreateInstance_ShouldEmitELM008()
+        {
+            var testCode = @"
+namespace TestNamespace
+{
+    using EricksonLopez.Mapper;
+    using static System.Activator;
+
+    public class Dst { }
+
+    [Mapper]
+    public partial class ReflectionMapper
+    {
+        public Dst Map() => {|#0:CreateInstance<Dst>()|};
+    }
+}";
+            var expected = VerifyCS.Diagnostic("ELM008").WithLocation(0);
+            await VerifyMapperAnalyzerAsync(testCode, expected);
+        }
+
+        [Fact]
+        public async Task ANA_002_UnsafeAccessorAttribute_ShouldEmitELM008()
+        {
+            var testCode = @"
+namespace TestNamespace
+{
+    using System.Runtime.CompilerServices;
+    using EricksonLopez.Mapper;
+
+    public class Target { private int _x; }
+
+    [Mapper]
+    public partial class UnsafeMapper
+    {
+        [{|#0:UnsafeAccessor(UnsafeAccessorKind.Field, Name = ""_x"")|}]
+        private static extern ref int GetX(Target t);
+    }
+}";
+            var expected = VerifyCS.Diagnostic("ELM008").WithLocation(0);
+            await VerifyMapperAnalyzerAsync(testCode, expected);
+        }
+
+        [Fact]
+        public async Task ANA_002_SafeTypeGetTypeCode_ShouldNotEmitELM008()
+        {
+            var testCode = @"
+namespace TestNamespace
+{
+    using System;
+    using EricksonLopez.Mapper;
+
+    [Mapper]
+    public partial class SafeMapper
+    {
+        public TypeCode MapCode() => Type.GetTypeCode(typeof(int));
+    }
+}";
+            await VerifyMapperAnalyzerAsync(testCode);
+        }
+
+        [Fact]
+        public async Task ANA_002_NonPartialMapperClass_EmitsELM012WithoutCS0260()
+        {
+            var testCode = @"
+namespace TestNamespace
+{
+    using EricksonLopez.Mapper;
+
+    [Mapper]
+    public class NonPartialMapper
+    {
+    }
+}";
+            var expected = VerifyCS.Diagnostic("ELM012").WithLocation(7, 18).WithMessage("Mapper class 'NonPartialMapper' must be declared as partial");
+            await VerifyMapperAnalyzerAsync(testCode, expected);
         }
     }
 }

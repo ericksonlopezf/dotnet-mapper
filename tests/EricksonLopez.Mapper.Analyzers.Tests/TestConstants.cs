@@ -8,10 +8,6 @@ using Microsoft.CodeAnalysis;
 #pragma warning disable RS2008
 namespace EricksonLopez.Mapper.Analyzers.Tests;
 
-/// <summary>
-/// Common constants, test syntax snippets, and centralized mock diagnostic descriptors
-/// used across analyzer and code fix tests.
-/// </summary>
 public static class TestConstants
 {
     /// <summary>

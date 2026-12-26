@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>Benchmarks.EnumToStringBenchmarks-20261227-080221</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
+AMD EPYC 9V45 3.63GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.405
+  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
+  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
+</code></pre>
+<pre><code>Job=.NET 10.0  Runtime=.NET 10.0  Toolchain=net10.0  
+</code></pre>
+
+<table>
+<thead><tr><th>Method                    </th><th>Mean</th><th>Error</th><th>StdDev</th><th>Median</th><th>Ratio</th><th>RatioSD</th><th>Allocated</th><th>Alloc Ratio</th>
+</tr>
+</thead><tbody><tr><td>Manual_ZeroAlloc_EnumToString</td><td>0.0096 ns</td><td>0.0124 ns</td><td>0.0116 ns</td><td>0.0048 ns</td><td>?</td><td>?</td><td>-</td><td>?</td>
+</tr><tr><td>Generator_ZeroAlloc_EnumToString</td><td>0.3073 ns</td><td>0.0174 ns</td><td>0.0163 ns</td><td>0.3061 ns</td><td>?</td><td>?</td><td>-</td><td>?</td>
+</tr><tr><td>Mapperly_EnumToString</td><td>1.2170 ns</td><td>0.0516 ns</td><td>0.0483 ns</td><td>1.2105 ns</td><td>?</td><td>?</td><td>-</td><td>?</td>
+</tr></tbody></table>
+</body>
+</html>

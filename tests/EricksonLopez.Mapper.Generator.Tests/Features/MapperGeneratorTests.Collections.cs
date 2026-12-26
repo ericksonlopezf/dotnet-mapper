@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
+using EricksonLopez.Mapper.Generator.Tests.Infrastructure;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -83,6 +84,11 @@ public partial class UserMapper
     public partial CustomUserDto ToDto(CustomUser source);
     
     public partial string MapIntToString(int value);
+}
+
+public partial class UserMapper
+{
+    public partial string MapIntToString(int value) => value.ToString();
 }
 ";
         await RunGeneratorAndVerify(source);
@@ -313,7 +319,8 @@ public partial class MultiLevelGenericMapper
 
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         output.Should().Contain("Id = source.Id");
-        output.Should().Contain("Matrix = source.Matrix");
+        output.Should().Contain("new global::System.Collections.Generic.Dictionary<string, global::System.Collections.Generic.List<int>>(source.Matrix.Count, source.Matrix.Comparer)");
+        output.Should().Contain("Matrix = _dict1");
     }
 }
 

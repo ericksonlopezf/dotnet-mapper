@@ -10,4 +10,25 @@ internal record TypeMapping(
     string ClassName,
     bool IsStatic,
     EquatableArray<MethodMapping> Methods,
-    EquatableArray<DiagnosticInfo> Diagnostics);
+    string Accessibility = "public",
+    bool IsInterface = false,
+    bool IsRecord = false,
+    EquatableArray<string> ContainingTypeDeclarations = default,
+    string? HintName = null)
+{
+    public void Deconstruct(
+        out string ns,
+        out string className,
+        out bool isStatic,
+        out EquatableArray<MethodMapping> methods,
+        out string accessibility,
+        out bool isInterface)
+    {
+        ns = Namespace;
+        className = ClassName;
+        isStatic = IsStatic;
+        methods = Methods;
+        accessibility = Accessibility;
+        isInterface = IsInterface;
+    }
+}
