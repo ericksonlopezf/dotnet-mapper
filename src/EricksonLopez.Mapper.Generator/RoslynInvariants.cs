@@ -20,7 +20,15 @@ internal static class RoslynInvariants
         => symbol.Locations.Length > 0 ? symbol.Locations[0] : Location.None;
 
     public static string? GetContainingNamespace(ISymbol symbol)
-        => symbol.ContainingNamespace?.ToDisplayString();
+    {
+        var ns = symbol.ContainingNamespace;
+        if (ns == null || ns.IsGlobalNamespace)
+        {
+            return null;
+        }
+
+        return ns.ToDisplayString();
+    }
 
     public static IEnumerable<ITypeSymbol> GetBaseTypesAndSelf(ITypeSymbol typeSymbol)
     {
@@ -32,5 +40,3 @@ internal static class RoslynInvariants
         }
     }
 }
-
-

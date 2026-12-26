@@ -1,79 +1,174 @@
 {
-  "$schema": "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
-  "SchemaVersion": "1.0",
-  "GeneratedAt": "2026-09-08T00:00:00Z",
-  "Description": "Canonical zero-allocation and latency performance baseline for dotnet-mapper",
-  "ZeroAllocPattern": "^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*)",
-  "Benchmarks": {
-    "Manual_Complex": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Generator_Complex": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Mapperly_Complex": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "Mapster_Complex": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "AutoMapper_Complex": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "Manual_Poco": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Generator_Poco": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Mapperly_Poco": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "Mapster_Poco": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "AutoMapper_Poco": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "Manual_ValueObjects": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Generator_ValueObjects": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Mapperly_ValueObjects": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "Mapster_ValueObjects": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    }
-  }
+    "$schema":  "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
+    "SchemaVersion":  "1.0",
+    "GeneratedAt":  "2026-12-10T16:58:22Z",
+    "Description":  "Empirically verified CoreCLR equal-work performance and allocation baseline for dotnet-mapper (BenchmarkDotNet v0.15.8, .NET SDK 10.0.403, DefaultJob)",
+    "ZeroAllocPattern":  "^(ZeroAlloc|Stackalloc|Span|TryFormat|.*ZeroAlloc.*)",
+    "Benchmarks":  {
+                       "Manual_ZeroAlloc_EnumToString":  {
+                                                             "MeanNs":  0.0038,
+                                                             "AllocatedBytes":  0,
+                                                             "ZeroAlloc":  true
+                                                         },
+                       "Generator_ZeroAlloc_EnumToString":  {
+                                                                "MeanNs":  0.1965,
+                                                                "AllocatedBytes":  0,
+                                                                "ZeroAlloc":  true
+                                                            },
+                       "Mapperly_EnumToString":  {
+                                                     "MeanNs":  1.1903,
+                                                     "AllocatedBytes":  0,
+                                                     "ZeroAlloc":  true
+                                                 },
+                       "Manual_Collection":  {
+                                                 "MeanNs":  1406.1554,
+                                                 "AllocatedBytes":  8112,
+                                                 "ZeroAlloc":  false
+                                             },
+                       "Generator_Collection":  {
+                                                    "MeanNs":  1352.675,
+                                                    "AllocatedBytes":  8112,
+                                                    "ZeroAlloc":  false
+                                                },
+                       "Mapperly_Collection":  {
+                                                   "MeanNs":  214.8453,
+                                                   "AllocatedBytes":  8112,
+                                                   "ZeroAlloc":  false
+                                               },
+                       "Mapster_Collection":  {
+                                                  "MeanNs":  1209.6783,
+                                                  "AllocatedBytes":  8112,
+                                                  "ZeroAlloc":  false
+                                              },
+                       "AutoMapper_Collection":  {
+                                                     "MeanNs":  3332.8426,
+                                                     "AllocatedBytes":  16656,
+                                                     "ZeroAlloc":  false
+                                                 },
+                       "Manual_Complex":  {
+                                              "MeanNs":  1368.1629,
+                                              "AllocatedBytes":  8256,
+                                              "ZeroAlloc":  false
+                                          },
+                       "Generator_Complex":  {
+                                                 "MeanNs":  1260.856,
+                                                 "AllocatedBytes":  8256,
+                                                 "ZeroAlloc":  false
+                                             },
+                       "Mapperly_Complex":  {
+                                                "MeanNs":  237.3491,
+                                                "AllocatedBytes":  8256,
+                                                "ZeroAlloc":  false
+                                            },
+                       "Mapster_Complex":  {
+                                               "MeanNs":  1232.8375,
+                                               "AllocatedBytes":  8256,
+                                               "ZeroAlloc":  false
+                                           },
+                       "AutoMapper_Complex":  {
+                                                  "MeanNs":  3216.5158,
+                                                  "AllocatedBytes":  16800,
+                                                  "ZeroAlloc":  false
+                                              },
+                       "Manual_Poco":  {
+                                           "MeanNs":  2.6704,
+                                           "AllocatedBytes":  32,
+                                           "ZeroAlloc":  false
+                                       },
+                       "Generator_Poco":  {
+                                              "MeanNs":  2.725,
+                                              "AllocatedBytes":  32,
+                                              "ZeroAlloc":  false
+                                          },
+                       "Mapperly_Poco":  {
+                                             "MeanNs":  2.7013,
+                                             "AllocatedBytes":  32,
+                                             "ZeroAlloc":  false
+                                         },
+                       "Mapster_Poco":  {
+                                            "MeanNs":  3.1674,
+                                            "AllocatedBytes":  32,
+                                            "ZeroAlloc":  false
+                                        },
+                       "AutoMapper_Poco":  {
+                                               "MeanNs":  26.0208,
+                                               "AllocatedBytes":  32,
+                                               "ZeroAlloc":  false
+                                           },
+                       "Manual_Record":  {
+                                             "MeanNs":  2.7251,
+                                             "AllocatedBytes":  32,
+                                             "ZeroAlloc":  false
+                                         },
+                       "Generator_Record":  {
+                                                "MeanNs":  2.9328,
+                                                "AllocatedBytes":  32,
+                                                "ZeroAlloc":  false
+                                            },
+                       "Mapperly_Record":  {
+                                               "MeanNs":  2.6692,
+                                               "AllocatedBytes":  32,
+                                               "ZeroAlloc":  false
+                                           },
+                       "Mapster_Record":  {
+                                              "MeanNs":  5.5793,
+                                              "AllocatedBytes":  32,
+                                              "ZeroAlloc":  false
+                                          },
+                       "AutoMapper_Record":  {
+                                                 "MeanNs":  24.7596,
+                                                 "AllocatedBytes":  32,
+                                                 "ZeroAlloc":  false
+                                             },
+                       "Manual_Polymorphic":  {
+                                                  "MeanNs":  23.7469,
+                                                  "AllocatedBytes":  184,
+                                                  "ZeroAlloc":  false
+                                              },
+                       "Generator_Polymorphic":  {
+                                                     "MeanNs":  22.4163,
+                                                     "AllocatedBytes":  184,
+                                                     "ZeroAlloc":  false
+                                                 },
+                       "Mapperly_Polymorphic":  {
+                                                    "MeanNs":  26.0925,
+                                                    "AllocatedBytes":  184,
+                                                    "ZeroAlloc":  false
+                                                },
+                       "Mapster_Polymorphic":  {
+                                                   "MeanNs":  48.5124,
+                                                   "AllocatedBytes":  184,
+                                                   "ZeroAlloc":  false
+                                               },
+                       "AutoMapper_Polymorphic":  {
+                                                      "MeanNs":  120.5139,
+                                                      "AllocatedBytes":  184,
+                                                      "ZeroAlloc":  false
+                                                  },
+                       "Manual_ValueObjects":  {
+                                                   "MeanNs":  3.2877,
+                                                   "AllocatedBytes":  56,
+                                                   "ZeroAlloc":  false
+                                               },
+                       "Generator_ValueObjects":  {
+                                                      "MeanNs":  3.1,
+                                                      "AllocatedBytes":  56,
+                                                      "ZeroAlloc":  false
+                                                  },
+                       "Mapperly_ValueObjects":  {
+                                                     "MeanNs":  3.0992,
+                                                     "AllocatedBytes":  56,
+                                                     "ZeroAlloc":  false
+                                                 },
+                       "Mapster_ValueObjects":  {
+                                                    "MeanNs":  3.4503,
+                                                    "AllocatedBytes":  56,
+                                                    "ZeroAlloc":  false
+                                                },
+                       "AutoMapper_ValueObjects":  {
+                                                       "MeanNs":  25.7878,
+                                                       "AllocatedBytes":  56,
+                                                       "ZeroAlloc":  false
+                                                   }
+                   }
 }

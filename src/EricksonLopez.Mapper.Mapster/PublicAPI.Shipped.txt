@@ -1,0 +1,6 @@
+#nullable enable
+EricksonLopez.Mapper.Mapster.MapsterConverter<TSource, TDestination>
+EricksonLopez.Mapper.Mapster.MapsterConverter<TSource, TDestination>.Convert(TSource source) -> TDestination
+EricksonLopez.Mapper.Mapster.MapsterConverter<TSource, TDestination>.MapsterConverter(Mapster.TypeAdapterConfig! config) -> void
+EricksonLopez.Mapper.Mapster.MapsterMapperExtensions
+static EricksonLopez.Mapper.Mapster.MapsterMapperExtensions.UseConverter<TSource, TDestination>(this Mapster.TypeAdapterConfig! config, EricksonLopez.Mapper.IConverter<TSource, TDestination>! converter) -> Mapster.TypeAdapterConfig!

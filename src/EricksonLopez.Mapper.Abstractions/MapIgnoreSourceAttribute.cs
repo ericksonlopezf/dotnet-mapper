@@ -20,9 +20,18 @@ public sealed class MapIgnoreSourceAttribute : Attribute
     /// <summary>
     /// Initializes a new instance of the <see cref="MapIgnoreSourceAttribute"/> class with the specified source member name.
     /// </summary>
-    /// <param name="sourceName">The name of the source property to exclude from mapping</param>
+    /// <param name="sourceName">The name of the source member to exclude from mapping.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="sourceName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="sourceName"/> is empty or consists only of white-space characters.</exception>
     public MapIgnoreSourceAttribute(string sourceName)
     {
+        ArgumentNullException.ThrowIfNull(sourceName);
+
+        if (string.IsNullOrWhiteSpace(sourceName))
+        {
+            throw new ArgumentException("Value cannot be null or whitespace.", nameof(sourceName));
+        }
+
         SourceName = sourceName;
     }
 }

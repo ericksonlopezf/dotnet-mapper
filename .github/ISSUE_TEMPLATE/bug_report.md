@@ -49,8 +49,8 @@ public partial class ExampleMapper
 ## Environment
 
 - **OS**: [e.g. Windows 11, macOS 15, Ubuntu 24.04]
-- **Package Version**: [e.g. 1.0.0]
-- **Target Framework**: [e.g. net8.0, net9.0, net10.0]
+- **Package Version**: [e.g. 3.0.0]
+- **Target Framework**: [e.g. net10.0]
 - **NativeAOT**: [Yes / No / Not applicable]
 - **IDE**: [e.g. Visual Studio 2022 17.10, Rider 2024.1, VS Code]
 

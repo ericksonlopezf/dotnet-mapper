@@ -34,9 +34,10 @@
 | 23 | Sensitive Source Data Exclusion | `[MapIgnoreSource]` | Intermediate |
 | 24 | Typed Dictionary Transformation | `Dictionary<TKey, TValue>` | Intermediate |
 | 25 | Clean Architecture Domain Primitives Integration | `EricksonLopez.Mapper.DomainPrimitives` | Advanced |
-| 26 | Railway-Oriented Programming (ROP) with Result | `EricksonLopez.Mapper.Result` | Advanced |
+| 26 | Railway-Oriented Programming (ROP) with Result | `EricksonLopez.Mapper.Result` (`Map`, `MapAsync`, `MapList`, `MapListAsync`) | Advanced |
 | 27 | Interoperability Bridge with Mapster | `EricksonLopez.Mapper.Mapster` | Advanced |
 | 28 | CRUD Update without In-Place Mutation (ADR-D05) | Immutability / Pure Projection | Advanced |
+| 29 | Native AOT HTTP Projection with `JsonSerializerContext` | `[Mapper]`, `JsonSerializerContext` | Advanced |
 
 ---
 
@@ -48,7 +49,7 @@ You need to transform a source entity into a destination DTO when both classes s
 ### Solution
 Declare a `partial` class annotated with `[Mapper]` and define a `partial` method with the desired mapping signature. The generator automatically wires matching properties (case-insensitive).
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -92,7 +93,7 @@ The Roslyn Incremental Generator detects `[Mapper]` at compile time, inspects pu
 - Keep `StrictMapping = true` (default behavior) so the compiler alerts you immediately if a property is added to `UserDto` without a matching source property in `User`.
 - Use semantically homogeneous property names across architectural tiers.
 
-### Common Mistakes
+### Common Pitfalls
 - Omitting the `partial` keyword on the mapper class or mapping method, causing analyzer error `ELM012`.
 - Defining properties without public accessors (`get; set;` or `init;`).
 
@@ -106,7 +107,7 @@ The domain model and public API contract use different naming conventions or ter
 ### Solution
 Decorate the mapping method with `[MapProperty(sourceName, destinationName)]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -138,7 +139,7 @@ public partial class CustomerMapper
 ### Best Practices
 - Use the `nameof(...)` operator to reference property names, ensuring safe IDE refactoring without stale string literals.
 
-### Common Mistakes
+### Common Pitfalls
 - Inverting argument order (`destinationName, sourceName`). The signature strictly requires `sourceName` first, then `destinationName`.
 
 ---
@@ -151,7 +152,7 @@ The destination DTO contains computed properties, internal flags, or identifiers
 ### Solution
 Apply `[MapIgnore(destinationName)]` to the mapping method to instruct the generator to deliberately exclude that destination property.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -183,7 +184,7 @@ The generator skips initializing `FormattedTotal`, satisfying strict mode checks
 ### Best Practices
 - Document in code comments why a destination property is ignored (e.g., "calculated by middleware or downstream client").
 
-### Common Mistakes
+### Common Pitfalls
 - Passing a source property name instead of a destination property name to `[MapIgnore]`. To exclude sensitive source properties, use `[MapIgnoreSource]`.
 
 ---
@@ -196,7 +197,7 @@ Integrating legacy models or external database tables with dozens of columns whe
 ### Solution
 Disable strict validation by configuring `[Mapper(StrictMapping = false)]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 
@@ -229,7 +230,7 @@ When `StrictMapping = false`, the generator only maps properties that match by n
 ### Best Practices
 - Confine `StrictMapping = false` to external integration boundaries or legacy DTOs. Keep `StrictMapping = true` across core domain boundaries.
 
-### Common Mistakes
+### Common Pitfalls
 - Assuming `StrictMapping = false` suppresses type incompatibility errors; if property names match but types cannot be converted, `ELM003` will still be emitted.
 
 ---
@@ -242,7 +243,7 @@ The source entity contains nested entities or value objects (e.g., an `Order` co
 ### Solution
 Declare `partial` sub-mapping methods within the same mapper class. The generator detects type dependencies and links them automatically.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using System.Collections.Generic;
@@ -301,7 +302,7 @@ The generator inspects the syntax tree. Upon identifying that `Order.ShippingAdd
 ### Best Practices
 - Group all mapping methods for an aggregate root within the same `partial` mapper class.
 
-### Common Mistakes
+### Common Pitfalls
 - Defining direct circular references between types (e.g., `Order` references `OrderItem` and `OrderItem` references `Order`), which triggers diagnostic `ELM010` (cycle detected).
 
 ---
@@ -314,7 +315,7 @@ You need to map to immutable C# types (`record`, `record struct`) that expose no
 ### Solution
 Declare the mapping method normally. The generator inspects constructor parameter names and binds matching source properties.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -344,7 +345,7 @@ return new ProductDto(source.Id, source.Name, source.Price);
 ### Best Practices
 - Prefer positional records for all output DTOs; they guarantee immutability, value equality, and Native AOT safety.
 
-### Common Mistakes
+### Common Pitfalls
 - Naming a constructor parameter incompatibly with the source property (e.g., parameter `unitPrice` vs property `Price`), causing `ELM001`.
 
 ---
@@ -357,7 +358,7 @@ The target type encapsulates object creation via a static factory method (`Creat
 ### Solution
 Decorate the mapping method with `[MapFactory(methodName)]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -400,7 +401,7 @@ The generator binds parameters of the static `Create` method with properties fro
 ### Best Practices
 - Use `[MapFactory]` in Domain-Driven Design (DDD) to construct rich domain entities and Value Objects that enforce strict invariants.
 
-### Common Mistakes
+### Common Pitfalls
 - Declaring the factory method as private or instance-scoped, producing diagnostic `ELM002`.
 
 ---
@@ -413,7 +414,7 @@ You manage an inheritance hierarchy (e.g., `Vehicle` with derived subtypes `Car`
 ### Solution
 Decorate the base mapping method with one or more `[MapDerivedType(typeof(SourceSubtype), typeof(TargetSubtype))]` attributes and provide specialized mapping methods for each subtype.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -452,7 +453,7 @@ return source switch
 ### Best Practices
 - Explicitly cover all possible derived types to avoid runtime unsupported type exceptions.
 
-### Common Mistakes
+### Common Pitfalls
 - Omitting the concrete mapping methods (`MapCar`, `MapTruck`) in the same mapper class.
 
 ---
@@ -465,7 +466,7 @@ The source property is a nullable value type (`int?`, `decimal?`, `DateTime?`), 
 ### Solution
 Decorate the method with `[MapNullFallback(destinationName, fallbackExpression)]` to emit a C# literal fallback when null.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 
@@ -496,7 +497,7 @@ The generator emits null-coalescing expressions: `target.Stock = source.Stock ??
 ### Best Practices
 - Use exact C# literal suffixes in fallback expressions (`0.0m` for decimal, `0L` for long).
 
-### Common Mistakes
+### Common Pitfalls
 - Supplying invalid C# syntax in the `fallbackExpression` argument.
 
 ---
@@ -509,12 +510,13 @@ Transformation between two types involves custom parsing, mathematical operation
 ### Solution
 Implement `IConverter<TSource, TDestination>` and decorate the mapping method with `[UseConverter(typeof(MyConverter))]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
 
 public class Coordinates { public double Lat { get; set; } public double Lon { get; set; } }
+public class GeoSource { public Coordinates Coordinates { get; set; } = new(); }
 public class GeoDto { public string LocationString { get; set; } = string.Empty; }
 
 public class CoordinatesToStringConverter : IConverter<Coordinates, string>
@@ -526,18 +528,20 @@ public class CoordinatesToStringConverter : IConverter<Coordinates, string>
 public partial class GeoMapper
 {
     [UseConverter(typeof(CoordinatesToStringConverter))]
-    [MapProperty(nameof(Coordinates), nameof(GeoDto.LocationString))]
     public partial string FormatLocation(Coordinates source);
+
+    [MapProperty(nameof(GeoSource.Coordinates), nameof(GeoDto.LocationString))]
+    public partial GeoDto Map(GeoSource source);
 }
 ```
 
 ### Explanation
-The generator instantiates `new CoordinatesToStringConverter()` and delegates the call to its `Convert(source)` method.
+The generator caches a `private static readonly CoordinatesToStringConverter` field (zero per-call allocation) and delegates `FormatLocation` to its `Convert(source)` method, which `Map(GeoSource)` invokes for `LocationString`.
 
 ### Best Practices
 - Keep converters pure, idempotent, and free of global side effects.
 
-### Common Mistakes
+### Common Pitfalls
 - Specifying a converter whose generic arguments do not match the source and destination types of the method (`ELM013`).
 
 ---
@@ -550,7 +554,7 @@ In DDD architectures, strongly typed IDs (`CustomerId(Guid)`) prevent primitive 
 ### Solution
 Annotate the Value Object with `[ValueObject]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -584,7 +588,7 @@ Upon encountering `[ValueObject]`, the generator automatically unpacks `.Value` 
 ### Best Practices
 - Use `readonly record struct` for strongly typed IDs to ensure zero heap allocations.
 
-### Common Mistakes
+### Common Pitfalls
 - Failing to expose a `.Value` property or lacking a single-parameter constructor matching the primitive type.
 
 ---
@@ -597,31 +601,31 @@ A solution with dozens of mappers requires registration in `IServiceCollection`,
 ### Solution
 Add assembly-level attribute `[assembly: GenerateMapperRegistration]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 using Microsoft.Extensions.DependencyInjection;
 
-// Declared at assembly level (AssemblyConfig.cs or Program.cs)
-[assembly: GenerateMapperRegistration]
+// Declared once per assembly (e.g., AssemblyConfig.cs or Program.cs)
+[assembly: GenerateMapperRegistration(MethodName = "AddGeneratedMappers")]
 
 public class StartupExample
 {
     public static void ConfigureServices(IServiceCollection services)
     {
-        // Generator-emitted extension method
+        // Generator-emitted extension method (default name: Add{SanitizedAssemblyName}Mappers)
         services.AddGeneratedMappers();
     }
 }
 ```
 
 ### Explanation
-The generator emits a static `MapperServiceCollectionExtensions` class in the `Microsoft.Extensions.DependencyInjection` namespace registering every non-static `[Mapper]` class as a `Singleton`.
+The generator emits `{SanitizedAssemblyName}MapperServiceCollectionExtensions` in the `EricksonLopez.Mapper` namespace registering every accessible non-static `[Mapper]` class (and `[Mapper]` interface `*Impl`) using `TryAddSingleton` (configurable via `Lifetime`, `MethodName`, `ClassName`, and `IsPublic`).
 
 ### Best Practices
 - Declare the attribute once per assembly in a designated file such as `Properties/AssemblyConfig.cs`.
 
-### Common Mistakes
+### Common Pitfalls
 - Expecting `static partial class` mappers to be registered; static mappers require no DI container instances.
 
 ---
@@ -634,7 +638,7 @@ You need to map collections to modern high-performance immutable types (`Immutab
 ### Solution
 Declare the desired collection types on the destination DTO; the generator emits pre-allocated capacity loops.
 
-### Full Code
+### Complete Code
 ```csharp
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -669,7 +673,7 @@ For `ImmutableArray<T>`, the generator emits `ImmutableArray.CreateBuilder<ItemD
 ### Best Practices
 - Prefer `ImmutableArray<T>` over `IReadOnlyList<T>` for read-only collections in high-throughput pipelines.
 
-### Common Mistakes
+### Common Pitfalls
 - Mapping unsupported custom generic collection interfaces; stick to standard .NET collection abstractions (`IList<T>`, `IReadOnlyList<T>`, `IEnumerable<T>`).
 
 ---
@@ -682,7 +686,7 @@ Converting between common scalar types such as `Guid ↔ string`, `enum ↔ stri
 ### Solution
 Rely on the generator's built-in scalar conversion templates.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -711,12 +715,12 @@ public partial class ScalarMapper
 ```
 
 ### Explanation
-The generator automatically emits `source.TrackingId.ToString()`, `source.State.ToString()`, and `DateOnly.FromDateTime(source.EventDate)`.
+The generator automatically emits `source.TrackingId.ToString()`, a zero-allocation `switch` expression returning `nameof(...)` literals for `source.State`, and `DateOnly.FromDateTime(source.EventDate)`.
 
 ### Best Practices
 - Keep member names aligned to trigger automatic conversion heuristics.
 
-### Common Mistakes
+### Common Pitfalls
 - Attempting narrowing numeric conversions (e.g., `long` to `int`) without validating value bounds; the analyzer will emit warning `ELM015`.
 
 ---
@@ -729,7 +733,7 @@ Executing LINQ queries or PLINQ parallel projections where allocating mapper ins
 ### Solution
 Declare the mapper class as `static partial`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System.Collections.Generic;
 using System.Linq;
@@ -759,7 +763,7 @@ The generator emits `public static partial ItemDto Map(Item source)` without ref
 ### Best Practices
 - Use static mappers whenever mapping logic requires no runtime injectable dependencies.
 
-### Common Mistakes
+### Common Pitfalls
 - Trying to register a static mapper in the IoC container (`services.AddSingleton(typeof(StaticMapper))`), which is invalid C#.
 
 ---
@@ -772,7 +776,7 @@ A deep object hierarchy (`Order.Customer.Address.City`) must be flattened into a
 ### Solution
 Use dot notation in `[MapProperty("Customer.Address.City", "City")]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 
@@ -791,13 +795,13 @@ public partial class FlatOrderMapper
 ```
 
 ### Explanation
-The generator emits null-safe navigation code (`source.Customer?.Address?.City ?? string.Empty`).
+When navigation properties are non-nullable, the generator emits direct path access (`source.Customer.Address.City`). When any intermediate segment is nullable (`Customer?` or `Address?`), it emits null-safe `?.` propagation and requires `[MapNullFallback]` if the destination property is non-nullable (`ELM004`).
 
 ### Best Practices
-- Pair with `[MapNullFallback]` if the destination property is a non-nullable value type.
+- Pair nullable intermediate paths with `[MapNullFallback]` when the destination property is non-nullable.
 
-### Common Mistakes
-- Typographical errors in intermediate path segments, which produce error `ELM001`.
+### Common Pitfalls
+- Typographical errors in intermediate path segments, which produce error `ELM027`.
 
 ---
 
@@ -809,7 +813,7 @@ You need to map enums by their integral value (`ByValue`) or match names case-in
 ### Solution
 Apply `[EnumMappingStrategy(EnumMappingStrategy, IgnoreCase = bool)]` at the class or method level.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 
@@ -830,7 +834,7 @@ With `ByName` and `IgnoreCase = true`, the generator emits a `switch` comparing 
 ### Best Practices
 - Use `ByName` with `IgnoreCase = true` for external JSON APIs with varied casing conventions.
 
-### Common Mistakes
+### Common Pitfalls
 - Using `ByValue` when integer values represent distinct meanings between different enums.
 
 ---
@@ -843,7 +847,7 @@ Two enums have differently named members representing the same business concept 
 ### Solution
 Decorate the mapping method with `[MapEnumValue(SourceMember, TargetMember)]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 
@@ -866,7 +870,7 @@ The generator embeds explicit remappings into the generated `switch` expression.
 ### Best Practices
 - Cover all possible source enum members to prevent runtime unsupported value exceptions.
 
-### Common Mistakes
+### Common Pitfalls
 - Passing raw integer values instead of strongly typed enum members in attribute arguments.
 
 ---
@@ -879,7 +883,7 @@ The destination DTO requires audit timestamps, environment markers, or constants
 ### Solution
 Use `[MapValue(destinationName, valueExpression)]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -907,7 +911,7 @@ The generator writes the expression directly into the assignment: `target.Proces
 ### Best Practices
 - Properly escape quotation marks for string literals (`"\"Text\""`).
 
-### Common Mistakes
+### Common Pitfalls
 - Specifying expressions that reference non-existent types or inaccessible members in the generated method scope.
 
 ---
@@ -920,7 +924,7 @@ A domain entity contains internal infrastructure fields or cache tokens that mus
 ### Solution
 Decorate the property directly on the data model with `[MapperIgnore]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -953,7 +957,7 @@ The generator excludes the property across all mappers involving `Account`, sati
 ### Best Practices
 - Use `[MapperIgnore]` for internal ORM change tokens or entity state flags.
 
-### Common Mistakes
+### Common Pitfalls
 - Applying `[MapperIgnore]` to methods rather than properties or fields.
 
 ---
@@ -966,7 +970,7 @@ You want to standardize `StrictMapping = true`, `EnumMappingStrategy = ByName`, 
 ### Solution
 Declare `[assembly: MapperDefaults]` in `AssemblyConfig.cs`.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 
@@ -983,7 +987,7 @@ The generator reads assembly-level metadata and applies defaults to any `[Mapper
 ### Best Practices
 - Place the declaration in a dedicated file such as `Properties/AssemblyConfig.cs`.
 
-### Common Mistakes
+### Common Pitfalls
 - Duplicating the attribute across multiple files within the same compilation.
 
 ---
@@ -996,7 +1000,7 @@ A custom converter requires dependencies from ASP.NET Core's IoC container (e.g.
 ### Solution
 Use the `[UseConverter(string fieldName)]` constructor, passing the name of the private field injected via constructor.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -1006,36 +1010,35 @@ public interface IEncryptionService { string Decrypt(string cipherText); }
 public class SecretPayload { public string EncryptedData { get; set; } = string.Empty; }
 public class PlainDto { public string Data { get; set; } = string.Empty; }
 
-public class SecretConverter : IConverter<string, string>
+public class SecretConverter : IConverter<SecretPayload, PlainDto>
 {
     private readonly IEncryptionService _encryptionService;
     public SecretConverter(IEncryptionService encryptionService) => _encryptionService = encryptionService;
-    public string Convert(string source) => _encryptionService.Decrypt(source);
+    public PlainDto Convert(SecretPayload source) => new() { Data = _encryptionService.Decrypt(source.EncryptedData) };
 }
 
 [Mapper]
 public partial class SecureDataMapper
 {
-    private readonly IConverter<string, string> _converter;
+    private readonly IConverter<SecretPayload, PlainDto> _converter;
 
-    public SecureDataMapper(IConverter<string, string> converter)
+    public SecureDataMapper(IConverter<SecretPayload, PlainDto> converter)
     {
         _converter = converter ?? throw new ArgumentNullException(nameof(converter));
     }
 
     [UseConverter(nameof(_converter))]
-    [MapProperty(nameof(SecretPayload.EncryptedData), nameof(PlainDto.Data))]
     public partial PlainDto Map(SecretPayload source);
 }
 ```
 
 ### Explanation
-The generator emits `this._converter.Convert(source.EncryptedData)`, integrating seamlessly with dependency injection.
+The generator emits `return this._converter.Convert(source);`, integrating directly with dependency injection.
 
 ### Best Practices
 - Use `nameof(_fieldName)` to ensure safe refactoring.
 
-### Common Mistakes
+### Common Pitfalls
 - Declaring the backing field as static or leaving it uninitialized.
 
 ---
@@ -1048,7 +1051,7 @@ The source entity contains sensitive fields (`PasswordHash`, `SecurityStamp`) an
 ### Solution
 Decorate the mapping method with `[MapIgnoreSource(sourceName)]`.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 
@@ -1077,7 +1080,7 @@ The generator removes `PasswordHash` from source candidate members before evalua
 ### Best Practices
 - Apply systematically when mapping security entities to public contracts.
 
-### Common Mistakes
+### Common Pitfalls
 - Confusing `[MapIgnoreSource]` (filters source) with `[MapIgnore]` (filters destination).
 
 ---
@@ -1085,17 +1088,19 @@ The generator removes `PasswordHash` from source candidate members before evalua
 ## Recipe 24: Typed Dictionary Transformation
 
 ### Problem
-Transforming dictionaries `Dictionary<TKeySource, TValueSource>` to `Dictionary<TKeyDest, TValueDest>`.
+Transforming dictionaries `Dictionary<TKeySource, TValueSource>` to `Dictionary<TKeyDest, TValueDest>` or `FrozenDictionary<TKeyDest, TValueDest>` / `ImmutableDictionary<TKeyDest, TValueDest>`.
 
 ### Solution
-Declare the signature on the mapper; the generator iterates over key-value pairs, converting keys and values.
+Declare the signature on the mapper; the generator iterates over key-value pairs using pre-sized builders, converting keys and values automatically for supported built-in or companion conversions.
 
-### Full Code
+### Complete Code
 ```csharp
+using System;
 using System.Collections.Generic;
 using EricksonLopez.Mapper;
 
-public class SettingsEntity { public Dictionary<string, int> Flags { get; set; } = new(); }
+public enum FeatureState { Disabled, Enabled }
+public class SettingsEntity { public Dictionary<string, FeatureState> Flags { get; set; } = new(); }
 public class SettingsDto { public Dictionary<string, string> Flags { get; set; } = new(); }
 
 [Mapper]
@@ -1106,12 +1111,12 @@ public partial class SettingsMapper
 ```
 
 ### Explanation
-The generator allocates a new `Dictionary<string, string>(source.Flags.Count)` and populates key-value pairs, converting values automatically.
+The generator allocates a pre-sized `Dictionary<string, string>(source.Flags.Count, source.Flags.Comparer)` and populates key-value pairs, converting `FeatureState` to `string` via a zero-allocation `nameof(...)` switch expression.
 
 ### Best Practices
 - Use typed dictionaries for dynamic configuration models.
 
-### Common Mistakes
+### Common Pitfalls
 - Attempting to map dictionaries without accessible property initializers or getters.
 
 ---
@@ -1124,16 +1129,41 @@ Using `EricksonLopez.DomainPrimitives` (`IDomainPrimitive` and `IStrongId`) and 
 ### Solution
 Use built-in converters from `EricksonLopez.Mapper.DomainPrimitives`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.DomainPrimitives;
+using EricksonLopez.DomainPrimitives.Validation;
 using EricksonLopez.Mapper.DomainPrimitives;
 
-public readonly record struct OrderId(Guid Value) : IStrongId<OrderId, Guid>;
-public sealed record EmailAddress(string Value) : IDomainPrimitive<EmailAddress, string>
+public readonly record struct OrderId(Guid Value) : IStrongId<OrderId, Guid>
 {
+    public bool IsDefault => Value == Guid.Empty;
+    public static string PrimitiveName => "OrderId";
+    public static OrderId Create() => new(Guid.NewGuid());
+    public static OrderId Empty => new(Guid.Empty);
+    public static OrderId Create(Guid value) => new(value);
+    public static bool TryCreate(Guid value, out OrderId result, out PrimitiveError validationError)
+    {
+        result = new OrderId(value);
+        validationError = default;
+        return true;
+    }
+    public int CompareTo(OrderId other) => Value.CompareTo(other.Value);
+}
+
+public readonly record struct EmailAddress(string Value) : IDomainPrimitive<EmailAddress, string>
+{
+    public bool IsDefault => string.IsNullOrEmpty(Value);
+    public static string PrimitiveName => "EmailAddress";
     public static EmailAddress Create(string value) => new(value.ToLowerInvariant());
+    public static bool TryCreate(string value, out EmailAddress result, out PrimitiveError validationError)
+    {
+        result = new EmailAddress(value.ToLowerInvariant());
+        validationError = default;
+        return true;
+    }
+    public int CompareTo(EmailAddress other) => string.Compare(Value, other.Value, StringComparison.Ordinal);
 }
 
 public class DomainPrimitivesExample
@@ -1144,20 +1174,23 @@ public class DomainPrimitivesExample
         var strongIdConverter = new StrongIdToValueConverter<OrderId, Guid>();
         Guid rawGuid = strongIdConverter.Convert(id);
 
+        var valueToStrongId = new ValueToStrongIdConverter<Guid, OrderId>();
+        OrderId roundTripped = valueToStrongId.Convert(rawGuid);
+
         var valueToPrimitiveConverter = new ValueToDomainPrimitiveConverter<string, EmailAddress>();
         EmailAddress email = valueToPrimitiveConverter.Convert("TEST@EXAMPLE.COM");
-        Console.WriteLine($"Guid: {rawGuid}, Email: {email.Value}");
+        Console.WriteLine($"Guid: {roundTripped.Value}, Email: {email.Value}");
     }
 }
 ```
 
 ### Explanation
-These converters implement `IConverter<TSource, TDestination>` optimized for zero allocations and full Native AOT compatibility.
+These converters implement `IConverter<in TSource, out TDestination>` with zero-boxing struct null guards (`if (default(T) is null && source is null)`) and full Native AOT compatibility.
 
 ### Best Practices
 - Use `ValueToDomainPrimitiveConverter` when hydrating domain entities from Dapper or EF Core queries.
 
-### Common Mistakes
+### Common Pitfalls
 - Omitting the static factory method `Create` on the domain primitive when using `ValueToDomainPrimitiveConverter`.
 
 ---
@@ -1170,7 +1203,7 @@ Use cases return `Result<T>` and you want to transform success values without ma
 ### Solution
 Install `EricksonLopez.Mapper.Result` and chain calls with `result.Map(mapper.Map)` or `resultTask.MapAsync(mapper.Map)`.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using System.Threading.Tasks;
@@ -1195,9 +1228,16 @@ public class RopExample
         Result<Dto> mappedAsync = await taskResult.MapAsync(mapFunc);
 
         // 3. Failure: propagates error without executing mapFunc
-        Result<Entity> failure = Result<Entity>.Failure(new Error("Err", "Database error"));
+        Result<Entity> failure = Result<Entity>.Failure(Error.Validation("Db.Err", "Database error"));
         Result<Dto> mappedFailure = failure.Map(mapFunc);
         Console.WriteLine($"Failed?: {mappedFailure.IsFailure}");
+
+        // 4. Collection projections (MapList and MapListAsync)
+        var listResult = Result<Entity[]>.Success([new Entity { Id = 1 }, new Entity { Id = 2 }]);
+        Result<System.Collections.Generic.IReadOnlyList<Dto>> listDtos = listResult.MapList(mapFunc);
+        Result<System.Collections.Generic.IReadOnlyList<Dto>> asyncListDtos =
+            await ValueTask.FromResult(listResult).MapListAsync(mapFunc);
+        Console.WriteLine($"List count: {listDtos.Value.Count}, Async list count: {asyncListDtos.Value.Count}");
     }
 }
 ```
@@ -1208,7 +1248,7 @@ public class RopExample
 ### Best Practices
 - Use `ValueTask<Result<T>>.MapAsync` in high-throughput read paths to eliminate `Task` heap allocation.
 
-### Common Mistakes
+### Common Pitfalls
 - Passing null delegates, triggering `ArgumentNullException`.
 
 ---
@@ -1221,7 +1261,7 @@ An existing codebase uses Mapster and you want to migrate incrementally to `Eric
 ### Solution
 Use `EricksonLopez.Mapper.Mapster` via `MapsterConverter` or `TypeAdapterConfig.UseConverter`.
 
-### Full Code
+### Complete Code
 ```csharp
 using EricksonLopez.Mapper;
 using EricksonLopez.Mapper.Mapster;
@@ -1234,12 +1274,12 @@ public class MapsterBridgeExample
 {
     public static void Run()
     {
-        // 1. Wrap Mapster as an IConverter
-        IConverter<LegacySource, LegacyTarget> converter = new MapsterConverter<LegacySource, LegacyTarget>();
+        // 1. Wrap Mapster as an IConverter using an explicit, isolated TypeAdapterConfig (v3.0.0+)
+        var config = new TypeAdapterConfig();
+        IConverter<LegacySource, LegacyTarget> converter = new MapsterConverter<LegacySource, LegacyTarget>(config);
         LegacyTarget target = converter.Convert(new LegacySource { Name = "Test" });
 
         // 2. Connect IConverter into TypeAdapterConfig
-        var config = new TypeAdapterConfig();
         config.UseConverter(converter);
     }
 }
@@ -1251,7 +1291,7 @@ The adapter encapsulates `Mapster.Adapt` behind the uniform `IConverter<TSource,
 ### Best Practices
 - Pass isolated `TypeAdapterConfig` instances to `MapsterConverter` in unit test fixtures.
 
-### Common Mistakes
+### Common Pitfalls
 - Relying on Mapster in Native AOT production paths; remember Mapster relies on dynamic compilation and should be migrated toward `[Mapper]`.
 
 ---
@@ -1264,7 +1304,7 @@ In entity update scenarios (HTTP PUT / PATCH), developers accustomed to AutoMapp
 ### Solution
 Map the update command into a clean domain representation and update persistence declaratively.
 
-### Full Code
+### Complete Code
 ```csharp
 using System;
 using EricksonLopez.Mapper;
@@ -1311,5 +1351,57 @@ public class UpdateHandler
 ### Best Practices
 - Treat entities as immutable and invoke explicit business methods on domain entities (`existing.UpdateProfile(updated.Name, updated.Email)`).
 
-### Common Mistakes
+### Common Pitfalls
 - Looking for a non-existent `Map(source, target)` method; its omission is an intentional architectural invariant.
+
+---
+
+## Recipe 29: Native AOT HTTP Projection with `JsonSerializerContext`
+
+### Problem
+Deploying `.NET 10` microservices with `<PublishAot>true</PublishAot>` fails or emits `IL2026`/`IL3050` warnings if mapped DTOs are serialized using reflection-based `JsonSerializer.Serialize(dto)`.
+
+### Solution
+Pair compile-time `[Mapper]` projection with a source-generated `System.Text.Json.Serialization.JsonSerializerContext`.
+
+### Complete Code
+```csharp
+using System;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using EricksonLopez.Mapper;
+
+public sealed class OrderEntity
+{
+    public Guid Id { get; set; }
+    public string CustomerEmail { get; set; } = string.Empty;
+    public decimal Total { get; set; }
+}
+
+public sealed record OrderSummaryDto(Guid Id, string CustomerEmail, decimal Total);
+
+[Mapper]
+public static partial class OrderAotMapper
+{
+    public static partial OrderSummaryDto ToDto(OrderEntity source);
+}
+
+public static class AotEndpointExample
+{
+    public static string SerializeOrder(OrderEntity entity, JsonTypeInfo<OrderSummaryDto> jsonTypeInfo)
+    {
+        OrderSummaryDto dto = OrderAotMapper.ToDto(entity);
+        return JsonSerializer.Serialize(dto, jsonTypeInfo);
+    }
+}
+```
+
+### Explanation
+`OrderAotMapper` synthesizes reflection-free C# at compile time, and `JsonSerializer.Serialize(dto, jsonTypeInfo)` consumes the `JsonTypeInfo<OrderSummaryDto>` generated by your `JsonSerializerContext` (`[JsonSerializable(typeof(OrderSummaryDto))]`), passing `PublishAot=true` with zero trim warnings (`IL2026`/`IL3050`).
+
+### Best Practices
+- Declare `[JsonSerializable(typeof(OrderSummaryDto))]` on a `partial class AppJsonContext : JsonSerializerContext` and pass `AppJsonContext.Default.OrderSummaryDto` (or register it at index `0` in `TypeInfoResolverChain` for ASP.NET Core Minimal APIs).
+- Keep mapped DTOs immutable (`sealed record`).
+
+### Common Pitfalls
+- Calling `JsonSerializer.Serialize(dto)` without passing `JsonTypeInfo<T>` or `JsonSerializerContext`, which triggers `IL2026`/`IL3050` in Native AOT builds.

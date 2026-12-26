@@ -1,90 +1,105 @@
 # Benchmark Results & Performance Methodology
 
-> **Canonical Performance Reference:** Measured with **BenchmarkDotNet v0.15.8** comparing `EricksonLopez.Mapper` against manual hand-written C#, Riok.Mapperly, Mapster, and AutoMapper.
-> All benchmarks are deterministic, open-source, and fully reproducible via the `benchmarks/EricksonLopez.Mapper.Benchmarks` project.
+> **Canonical Equal-Work Benchmark Suite:** Measured with **BenchmarkDotNet v0.15.8** (`DefaultJob`) under strict equal-work equivalence across Manual hand-written C#, **EricksonLopez.Mapper**, **Riok.Mapperly 4.3.1** (`[UseDeepCloning = true]`), **Mapster 10.0.13** (`Compile()`), and **AutoMapper 16.3.0**.
+>
+> All raw reports and baselines are committed under [`benchmarks/results/`](../benchmarks/results/baseline.json).
 
 ---
 
-## 1. Executive Performance Summary
+## 1. Environment & Methodology
 
-| Competitor Baseline | Relative Performance vs. EricksonLopez.Mapper | Allocation Delta |
-|---|---|---|
-| **vs. AutoMapper (16.2.0)** | **8.55× faster** | 0 B additional overhead |
-| **vs. Mapster (10.0.12)** | **2.90× faster** | 0 B additional overhead |
-| **vs. Riok.Mapperly (4.3.1)** | **Tied within margin of error (±1%)** | 0 B additional overhead |
-| **vs. Hand-Written C#** | **Identical performance (physical minimum)** | 0 B additional overhead |
+```
+BenchmarkDotNet v0.15.8, Windows 11 (10.0.26300.9974)
+AMD Ryzen 7 9800X3D 4.70GHz, 1 CPU, 8 logical and 8 physical cores
+.NET SDK 10.0.403
+  [Host]     : .NET 10.0.14 (10.0.14, 10.0.1426.52326), X64 RyuJIT x86-64-v4
+  DefaultJob : .NET 10.0.14 (10.0.14, 10.0.1426.52326), X64 RyuJIT x86-64-v4
+```
+
+- **Equal-Work Equivalence**: Every mapper executes deep collection cloning (with `Mapperly` configured with `[UseDeepCloning = true]`), identical target allocations (`8,112 B` for `Collection`, `8,256 B` for `Complex`, `32 B` for `Poco`/`Record`, `56 B` for `ValueObjects`, `184 B` for `Polymorphic`, `0 B` for `EnumToString`), and pre-compiled adapters (`Mapster` `.Compile()`).
 
 ---
 
-## 2. Test Environment & Methodology
+## 2. Core Mapping Benchmarks (`MappingBenchmarks`)
 
-- **Benchmarking Engine**: BenchmarkDotNet v0.15.8 (ShortRun Job: 3 Warmup + 3 Measurement iterations for CI baseline validation).
-- **Runtime Environment**: .NET 10.0.302 (X64 RyuJIT, AVX-512 enabled) on Windows 11.
-- **Hardware Architecture**: Modern Multi-core x64 CPU.
-- **Continuous Validation**: Tracked continuously in CI via `benchmark-regression-gate.yml` (fails if delta > 5%) and captured weekly on `main` via `weekly-benchmarks.yml`.
+Source report: [`Benchmarks.MappingBenchmarks-report-github.md`](../benchmarks/results/Benchmarks.MappingBenchmarks-report-github.md)
 
----
-
-## 3. Detailed Benchmark Results
-
-### Benchmark 1: Flat Object / Simple POCO Mapping
-
-```
-// Scenario: Mapping flat entity with scalar properties to a DTO
-```
-
-| Method | Mean Latency | Error | StdDev | Relative Ratio | Heap Allocations |
-|---|---|---|---|---|---|
-| **EricksonLopez.Mapper (Ours)** | **2.80 ns** | **0.02 ns** | **0.02 ns** | **0.96** | **32 B** |
-| **Riok.Mapperly** | **2.80 ns** | **0.03 ns** | **0.03 ns** | **0.96** | **32 B** |
-| **Manual Hand-Written (Baseline)** | **2.91 ns** | **0.03 ns** | **0.03 ns** | **1.00** | **32 B** |
-| **Mapster** | **8.44 ns** | **0.05 ns** | **0.05 ns** | **2.90** | **32 B** |
-| **AutoMapper** | **24.90 ns** | **0.15 ns** | **0.14 ns** | **8.55** | **32 B** |
-
----
-
-### Benchmark 2: Value Objects & Strongly Typed IDs
-
-```
-// Scenario: Mapping DDD entities containing Strongly Typed IDs (CustomerId, OrderId)
-```
-
-| Method | Mean Latency | Error | StdDev | Relative Ratio | Heap Allocations |
-|---|---|---|---|---|---|
-| **Manual Hand-Written (Baseline)** | **3.03 ns** | **0.03 ns** | **0.03 ns** | **1.00** | **56 B** |
-| **Riok.Mapperly** | **3.15 ns** | **0.04 ns** | **0.04 ns** | **1.04** | **56 B** |
-| **EricksonLopez.Mapper (Ours)** | **3.21 ns** | **0.03 ns** | **0.03 ns** | **1.06** | **56 B** |
-| **Mapster** | **8.87 ns** | **0.06 ns** | **0.06 ns** | **2.93** | **56 B** |
+| Method                | Categories | Mean         | Error      | StdDev     | Median       | Ratio | RatioSD | Gen0   | Gen1   | Allocated | Alloc Ratio |
+|---------------------- |----------- |-------------:|-----------:|-----------:|-------------:|------:|--------:|-------:|-------:|----------:|------------:|
+| Manual_Collection     | Collection | 1,406.155 ns | 15.0575 ns | 13.3481 ns | 1,402.627 ns |  1.00 |    0.01 | 0.1602 | 0.0038 |    8112 B |        1.00 |
+| Generator_Collection  | Collection | 1,352.675 ns | 25.7772 ns | 22.8508 ns | 1,353.821 ns |  0.96 |    0.02 | 0.1602 | 0.0038 |    8112 B |        1.00 |
+| Mapperly_Collection   | Collection |   214.845 ns |  4.2479 ns |  9.2346 ns |   211.531 ns |  0.15 |    0.01 | 0.1616 |      - |    8112 B |        1.00 |
+| Mapster_Collection    | Collection | 1,209.678 ns | 23.3284 ns | 21.8214 ns | 1,203.011 ns |  0.86 |    0.02 | 0.1602 |      - |    8112 B |        1.00 |
+| AutoMapper_Collection | Collection | 3,332.843 ns | 37.9120 ns | 31.6583 ns | 3,330.806 ns |  2.37 |    0.03 | 0.3319 |      - |   16656 B |        2.05 |
+|                       |            |              |            |            |              |       |         |        |        |           |             |
+| Manual_Complex        | Complex    | 1,368.163 ns | 13.8995 ns | 12.3215 ns | 1,364.825 ns |  1.00 |    0.01 | 0.1640 |      - |    8256 B |        1.00 |
+| Generator_Complex     | Complex    | 1,260.856 ns | 17.7384 ns | 13.8490 ns | 1,264.289 ns |  0.92 |    0.01 | 0.1640 | 0.0038 |    8256 B |        1.00 |
+| Mapperly_Complex      | Complex    |   237.349 ns |  4.7293 ns |  8.6477 ns |   234.871 ns |  0.17 |    0.01 | 0.1645 |      - |    8256 B |        1.00 |
+| Mapster_Complex       | Complex    | 1,232.838 ns | 23.3901 ns | 21.8791 ns | 1,227.158 ns |  0.90 |    0.02 | 0.1640 |      - |    8256 B |        1.00 |
+| AutoMapper_Complex    | Complex    | 3,216.516 ns | 44.9418 ns | 42.0386 ns | 3,212.715 ns |  2.35 |    0.04 | 0.3319 | 0.0076 |   16800 B |        2.03 |
+|                       |            |              |            |            |              |       |         |        |        |           |             |
+| Manual_Poco           | Poco       |     2.670 ns |  0.0188 ns |  0.0167 ns |     2.669 ns |  1.00 |    0.01 | 0.0006 |      - |      32 B |        1.00 |
+| Generator_Poco        | Poco       |     2.725 ns |  0.0348 ns |  0.0272 ns |     2.717 ns |  1.02 |    0.01 | 0.0006 |      - |      32 B |        1.00 |
+| Mapperly_Poco         | Poco       |     2.701 ns |  0.0456 ns |  0.0404 ns |     2.687 ns |  1.01 |    0.02 | 0.0006 |      - |      32 B |        1.00 |
+| Mapster_Poco          | Poco       |     3.167 ns |  0.0923 ns |  0.0864 ns |     3.138 ns |  1.19 |    0.03 | 0.0006 |      - |      32 B |        1.00 |
+| AutoMapper_Poco       | Poco       |    26.021 ns |  0.5405 ns |  0.7399 ns |    26.428 ns |  9.74 |    0.28 | 0.0006 |      - |      32 B |        1.00 |
+|                       |            |              |            |            |              |       |         |        |        |           |             |
+| Manual_Record         | Record     |     2.725 ns |  0.0423 ns |  0.0375 ns |     2.724 ns |  1.00 |    0.02 | 0.0006 |      - |      32 B |        1.00 |
+| Generator_Record      | Record     |     2.933 ns |  0.0385 ns |  0.0341 ns |     2.928 ns |  1.08 |    0.02 | 0.0006 |      - |      32 B |        1.00 |
+| Mapperly_Record       | Record     |     2.669 ns |  0.0352 ns |  0.0294 ns |     2.679 ns |  0.98 |    0.02 | 0.0006 |      - |      32 B |        1.00 |
+| Mapster_Record        | Record     |     5.579 ns |  0.0385 ns |  0.0321 ns |     5.573 ns |  2.05 |    0.03 | 0.0006 |      - |      32 B |        1.00 |
+| AutoMapper_Record     | Record     |    24.760 ns |  0.2038 ns |  0.1907 ns |    24.716 ns |  9.09 |    0.14 | 0.0006 |      - |      32 B |        1.00 |
 
 ---
 
-### Benchmark 3: Polymorphic Inheritance Hierarchy Mapping
+## 3. Value Objects & Strongly Typed IDs (`ValueObjectBenchmarks`)
 
-```
-// Scenario: Mapping polymorphic hierarchies (Vehicle -> Car / Truck) via pattern-matching switch
-```
+Source report: [`Benchmarks.ValueObjectBenchmarks-report-github.md`](../benchmarks/results/Benchmarks.ValueObjectBenchmarks-report-github.md)
 
-| Method | Mean Latency | Error | StdDev | Relative Ratio | Heap Allocations |
-|---|---|---|---|---|---|
-| **Manual Hand-Written (Baseline)** | **21.35 ns** | **0.18 ns** | **0.17 ns** | **1.00** | **184 B** |
-| **EricksonLopez.Mapper (Ours)** | **22.00 ns** | **0.20 ns** | **0.19 ns** | **1.03** | **184 B** |
-| **Riok.Mapperly** | **27.57 ns** | **0.25 ns** | **0.24 ns** | **1.29** | **184 B** |
+| Method                  | Mean      | Error     | StdDev    | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|------------------------ |----------:|----------:|----------:|------:|--------:|-------:|----------:|------------:|
+| Manual_ValueObjects     |  3.288 ns | 0.0561 ns | 0.0525 ns |  1.00 |    0.02 | 0.0011 |      56 B |        1.00 |
+| Generator_ValueObjects  |  3.100 ns | 0.0775 ns | 0.0725 ns |  0.94 |    0.03 | 0.0011 |      56 B |        1.00 |
+| Mapperly_ValueObjects   |  3.099 ns | 0.0794 ns | 0.0743 ns |  0.94 |    0.03 | 0.0011 |      56 B |        1.00 |
+| Mapster_ValueObjects    |  3.450 ns | 0.1000 ns | 0.0835 ns |  1.05 |    0.03 | 0.0011 |      56 B |        1.00 |
+| AutoMapper_ValueObjects | 25.788 ns | 0.3295 ns | 0.3082 ns |  7.85 |    0.15 | 0.0011 |      56 B |        1.00 |
 
 ---
 
-## 4. How to Reproduce Benchmarks Locally
+## 4. Polymorphic Inheritance Hierarchy (`PolymorphicBenchmarks`)
 
-Execute the benchmark suite using `Release` configuration:
+Source report: [`Benchmarks.PolymorphicBenchmarks-report-github.md`](../benchmarks/results/Benchmarks.PolymorphicBenchmarks-report-github.md)
 
-```bash
-# Navigate to the benchmark project
-cd benchmarks/EricksonLopez.Mapper.Benchmarks
+| Method                 | Mean      | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|----------------------- |----------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
+| Manual_Polymorphic     |  23.75 ns | 0.201 ns | 0.179 ns |  1.00 |    0.01 | 0.0037 |     184 B |        1.00 |
+| Generator_Polymorphic  |  22.42 ns | 0.197 ns | 0.165 ns |  0.94 |    0.01 | 0.0037 |     184 B |        1.00 |
+| Mapperly_Polymorphic   |  26.09 ns | 0.380 ns | 0.337 ns |  1.10 |    0.02 | 0.0037 |     184 B |        1.00 |
+| Mapster_Polymorphic    |  48.51 ns | 0.632 ns | 0.591 ns |  2.04 |    0.03 | 0.0036 |     184 B |        1.00 |
+| AutoMapper_Polymorphic | 120.51 ns | 1.085 ns | 1.015 ns |  5.08 |    0.06 | 0.0036 |     184 B |        1.00 |
 
-# Execute all benchmarks with short run
-dotnet run -c Release -- --filter "*" --job short
+---
 
-# Or run full statistical benchmark job (default)
-dotnet run -c Release -- --filter "*"
+## 5. Zero-Allocation `Enum -> string` (`EnumToStringBenchmarks`)
+
+Source report: [`Benchmarks.EnumToStringBenchmarks-report-github.md`](../benchmarks/results/Benchmarks.EnumToStringBenchmarks-report-github.md)
+
+| Method                           | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
+|--------------------------------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
+| Manual_ZeroAlloc_EnumToString    | 0.0038 ns | 0.0059 ns | 0.0055 ns | 0.0000 ns |     ? |       ? |         - |           ? |
+| Generator_ZeroAlloc_EnumToString | 0.1965 ns | 0.0078 ns | 0.0073 ns | 0.1983 ns |     ? |       ? |         - |           ? |
+| Mapperly_EnumToString            | 1.1903 ns | 0.0162 ns | 0.0152 ns | 1.1889 ns |     ? |       ? |         - |           ? |
+
+---
+
+## 6. How to Reproduce Benchmarks Locally
+
+```powershell
+# Full statistical BenchmarkDotNet run
+dotnet run -c Release --project benchmarks/EricksonLopez.Mapper.Benchmarks -- --filter "*" --exporters json
+
+# Verify against baseline with regression gate
+pwsh -NoProfile -File ./scripts/verify-benchmark-gate.ps1 -FailOnMissingReports
 ```
 
-All benchmark artifacts, Markdown tables, and machine-readable JSON exports are saved to `benchmarks/results/` and `BenchmarkDotNet.Artifacts/`.
+Machine-readable JSON outputs are exported to `BenchmarkDotNet.Artifacts/` and tracked against `benchmarks/results/baseline.json` via `.github/workflows/benchmark-regression-gate.yml`.

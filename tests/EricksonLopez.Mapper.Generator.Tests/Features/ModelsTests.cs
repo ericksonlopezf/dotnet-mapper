@@ -16,24 +16,37 @@ public class ModelsTests
     [Fact]
     public void TypeMapping_WhenInstantiated_ShouldExposeExpectedProperties()
     {
-        var typeMapping = new TypeMapping("MyNamespace", "MyClass", true, EquatableArray<MethodMapping>.Empty, EquatableArray<DiagnosticInfo>.Empty);
+        var typeMapping = new TypeMapping("MyNamespace", "MyClass", true, EquatableArray<MethodMapping>.Empty);
         typeMapping.Namespace.Should().Be("MyNamespace");
         typeMapping.ClassName.Should().Be("MyClass");
         typeMapping.IsStatic.Should().BeTrue();
         typeMapping.Methods.Should().BeEmpty();
-        typeMapping.Diagnostics.Should().BeEmpty();
+        typeMapping.Accessibility.Should().Be("public");
+        typeMapping.IsInterface.Should().BeFalse();
     }
 
     [Fact]
     public void TypeMapping_WhenDeconstructed_ShouldReturnCorrectValues()
     {
-        var typeMapping = new TypeMapping("MyNamespace", "MyClass", true, EquatableArray<MethodMapping>.Empty, EquatableArray<DiagnosticInfo>.Empty);
-        var (ns, name, isStatic, methods, diags) = typeMapping;
+        var typeMapping = new TypeMapping("MyNamespace", "MyClass", true, EquatableArray<MethodMapping>.Empty, "internal", true);
+        var (ns, name, isStatic, methods, accessibility, isInterface) = typeMapping;
         ns.Should().Be("MyNamespace");
         name.Should().Be("MyClass");
         isStatic.Should().BeTrue();
         methods.Should().BeEmpty();
-        diags.Should().BeEmpty();
+        accessibility.Should().Be("internal");
+        isInterface.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DiagnosticsModel_WhenInstantiated_ShouldTrackErrors()
+    {
+        DiagnosticsModel.Empty.HasErrors.Should().BeFalse();
+        var warn = new DiagnosticInfo("ELM011", "T", "M", "Cat", (int)Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, true, "F.cs", 1, 1, EquatableArray<string>.Empty);
+        new DiagnosticsModel(new[] { warn }.AsEquatableArray()).HasErrors.Should().BeFalse();
+
+        var err = new DiagnosticInfo("ELM001", "T", "M", "Cat", (int)Microsoft.CodeAnalysis.DiagnosticSeverity.Error, true, "F.cs", 1, 1, EquatableArray<string>.Empty);
+        new DiagnosticsModel(new[] { warn, err }.AsEquatableArray()).HasErrors.Should().BeTrue();
     }
 
     [Fact]
@@ -141,12 +154,6 @@ public class ModelsTests
         var direct = new ConversionStrategy.DirectAssignment();
         direct.Should().NotBeNull();
 
-        var explicitCast = new ConversionStrategy.ExplicitCast();
-        explicitCast.Should().NotBeNull();
-
-        var custom = new ConversionStrategy.CustomMethod("ConvertCustom");
-        custom.MethodName.Should().Be("ConvertCustom");
-
         var mapMethod = new ConversionStrategy.MapMethodInvocation("MapInner", true, true, "MapKey");
         mapMethod.MethodName.Should().Be("MapInner");
         mapMethod.IsSourceNullable.Should().BeTrue();
@@ -178,10 +185,6 @@ public class ModelsTests
 
         var builtin = new ConversionStrategy.BuiltinConversion("System.Convert.ToInt64({0})");
         builtin.ExpressionTemplate.Should().Be("System.Convert.ToInt64({0})");
-
-        var enumToEnum = new ConversionStrategy.EnumToEnumMapping("TargetEnum", new EquatableArray<string>(ImmutableArray.Create("UnmappedVal")));
-        enumToEnum.TargetEnumType.Should().Be("TargetEnum");
-        enumToEnum.UnmappedSourceMembers.Should().ContainSingle().Which.Should().Be("UnmappedVal");
 
         var unsupported = new ConversionStrategy.Unsupported();
         unsupported.Should().NotBeNull();

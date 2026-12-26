@@ -1,61 +1,65 @@
-# ADR-013: Diagnostic Strategy and Error Reporting
+# ADR-013: Diagnostic Strategy and Error Reporting (`ELM001`–`ELM030`)
 
 ## Status
-Accepted
+Accepted (Updated for v3.0.0)
 
 ## Date
-2026-08-13
+2026-08-13 (Updated: 2026-12-10)
 
-**Status**: Accepted
-**Date**: 2026-08-13 (Updated 2026-08-15)
 **Deciders**: EricksonLopez.Mapper Architecture Team
 
 ## Context
 
-A source generator and compile-time analyzer must communicate failures and warnings clearly, deterministically, and precisely. Silent failures (generator crashes without output) or generic errors prevent developers from identifying the root cause.
+A source generator and compile-time analyzer must communicate failures and warnings clearly, deterministically, and precisely without crashing Roslyn (`StackOverflowException`, `ArgumentException`) on malformed or incomplete IDE inputs.
 
 ## Decision
 
-A formal, stable catalog of diagnostics `ELM001`–`ELM018` is defined. All diagnostics are emitted via Roslyn against the exact `Location` (method, parameter, or attribute syntax node) that caused the issue:
+A formal, stable catalog of diagnostics `ELM001`–`ELM030` is defined (with `ELM019`–`ELM024` permanently retired/reserved). Every diagnostic is reported via Roslyn against a real syntax `Location` so IDE squiggles and `#pragma warning disable ELMxxx` directives work deterministically.
 
 ### Complete Diagnostic Catalog
 
 | Diagnostic ID | Title | Severity | Component | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `ELM001` | Unmapped Destination Member | Error | Generator | Destination property has no source match and is not marked `[MapIgnore]` (in strict mode). |
-| `ELM002` | Missing Constructor or Factory | Error | Generator | Destination type has no accessible public constructors or factory methods. |
-| `ELM003` | Unsupported Type Conversion | Error | Generator | Incompatible types between source and destination members with no registered converter. |
-| `ELM004` | Nullability Mismatch | Error | Generator | Nullable source assigned to non-nullable destination without `[MapNullFallback]`. |
-| `ELM005` | Ambiguous Member Match | Error | Generator | Multiple case-insensitive candidate properties match on the source type. |
-| `ELM006` | Missing Supported Constructor | Error | Generator | Destination type has no constructor or public setters available for initialization. |
-| `ELM007` | Ambiguous Constructor | Error | Generator | Destination type has multiple parameterized constructors without `[MapFactory]`. |
-| `ELM008` | Prohibited Reflection / AOT Violation | Error | Analyzer | Mapper implementation uses `System.Reflection`, `Activator`, `Marshal`, `RuntimeHelpers`, or `FormatterServices`. |
-| `ELM009` | Prohibited Dynamic Usage | Error | Analyzer | Mapper implementation uses the C# `dynamic` keyword. |
-| `ELM010` | Circular Mapping Dependency | Error | Generator | Recursive object graph cycle detected across one or multiple mapping steps. |
-| `ELM011` | Incomplete Polymorphism | Warning | Generator | Abstract target type does not have all derived types registered via `[MapDerivedType]`. |
-| `ELM012` | Mapper Type Must Be Partial | Error | Analyzer | Class or interface decorated with `[Mapper]` lacks the required `partial` modifier. |
-| `ELM013` | Invalid Converter Type | Error | Generator | Custom converter specified in `[UseConverter]` does not implement `IConverter<TSource, TDestination>`. |
-| `ELM014` | Unmapped Enum Member | Error / Warning | Generator | Target enum is missing a member present in the source enum (Error in strict mode, Warning in non-strict). |
-| `ELM015` | Narrowing Numeric Conversion | Warning | Generator | Narrowing numeric conversion (e.g. `long -> int`) may result in overflow or precision loss. |
-| `ELM016` | String to Enum Conversion Risk | Warning | Generator | String-to-enum mapping carries runtime parsing risk if unconstrained. |
-| `ELM017` | MapFactory Method Not Found | Error | Generator | Static factory method specified in `[MapFactory]` was not found on destination type. |
-| `ELM018` | Duplicate MapProperty Destination | Warning | Generator | Destination member is targeted by multiple `[MapProperty]` declarations. |
+| `ELM001` | Unmapped Destination Member | Error | Generator | Destination member has no source mapping under `StrictMapping = true`. |
+| `ELM002` | Missing Factory or Constructor | Error | Generator | Destination type has no accessible constructors or factory methods. |
+| `ELM003` | Unsupported Conversion | Error | Generator | Incompatible source/destination types or recursive VO cycle. |
+| `ELM004` | Nullability Mismatch | Error | Generator | Nullable source (or element) mapped to non-nullable destination without `[MapNullFallback]`. |
+| `ELM005` | Ambiguous Property Match | Error | Generator | Multiple case-insensitive or diamond interface source properties match. |
+| `ELM006` | Missing Constructor Mapping | Error | Generator | Destination lacks supported constructor/setters (e.g., field-only DTO or `ValueTuple`). |
+| `ELM007` | Ambiguous Constructor | Error | Generator | Destination has multiple parameterized constructors without `[MapFactory]`. |
+| `ELM008` | Mapper Uses Reflection | Error | Analyzer | Mapper uses `System.Reflection`, `Activator`, `Marshal`, `RuntimeHelpers`, `FormatterServices`, or `[UnsafeAccessor]`. |
+| `ELM009` | Mapper Uses Dynamic | Error | Analyzer | Mapper uses C# `dynamic` (`TypeKind.Dynamic`). |
+| `ELM010` | Circular Mapping Reference | Error | Generator | Cycle detected across intra-mapper or cross-mapper/polymorphic calls. |
+| `ELM011` | Incomplete Polymorphism | Warning | Generator | Abstract base target does not cover all known subtypes via `[MapDerivedType]`. |
+| `ELM012` | Mapper Must Be Partial | Error | Analyzer | `[Mapper]` class or `record` (or enclosing type) lacks `partial` (interfaces excluded). |
+| `ELM013` | Invalid Converter Type | Error | Generator | `[UseConverter]` type/field does not implement variance-aware `IConverter<S, D>` or lacks accessible parameterless ctor. |
+| `ELM014` | Enum Member Has No Destination Equivalent | Error / Warning | Generator | Source enum member has no destination equivalent (`Error` if strict, `Warning` if non-strict). |
+| `ELM015` | Narrowing Numeric Conversion | Warning | Generator | Narrowing numeric conversion (`long -> int`, `int -> float`, `double -> float`, etc.) risks overflow or precision loss. |
+| `ELM016` | String to Enum Parsing Runtime Risk | Warning | Generator | Unconstrained `string -> enum` mapping carries runtime parsing risk (suppressible via `#pragma`). |
+| `ELM017` | MapFactory Method Not Found | Error | Generator | `[MapFactory]` method not found or incompatible on destination type. |
+| `ELM018` | Duplicate MapProperty Destination | Warning | Generator | Destination member targeted by multiple `[MapProperty]` attributes. |
+| `ELM019`–`ELM024` | *(Retired / Reserved)* | N/A | N/A | Permanently retired IDs from pre-v1.0 experiments; never reused. |
+| `ELM025` | Decimal to Floating-Point Precision Loss | Warning | Generator | Converting 128-bit `decimal` to `float`/`double`/`Half` destroys base-10 precision. |
+| `ELM026` | Invalid Expression or Identifier | Error | Generator | Invalid C# expression or identifier in `[MapValue]`, `[MapNullFallback]`, `[MapFactory]`, or `[UseConverter(string)]`. |
+| `ELM027` | Unresolvable Property Path | Error | Generator | Unresolvable dotted path segment in `[MapProperty]`. |
+| `ELM028` | Unsupported Mapper Declaration | Error | Generator | 2-param `void` update method (`ADR-D05`), open generic mapper/method, omitted `required` member, or missing `IServiceCollection`. |
+| `ELM029` | Invalid or Contradictory Attribute Usage | Warning | Generator | Unknown member in `[MapIgnore]`/`[MapIgnoreSource]`, duplicate `[MapValue]`/`[MapNullFallback]`, or `[MapIgnore]` + `[MapProperty]` conflict. |
+| `ELM030` | Temporal Precision Loss | Warning | Generator | Implicit `DateTimeOffset -> DateTime` loses offset and normalizes via `.UtcDateTime`. |
 
-The generator **never throws unhandled exceptions**. If an unrecoverable error occurs, it emits the corresponding diagnostic and suppresses output for that mapping without crashing the Roslyn process.
+See [docs/rules/index.md](../rules/index.md) for per-rule documentation (`elm001.md`–`elm030.md`).
 
 ## Code Fix Providers
 
-The `EricksonLopez.Mapper.Analyzers` package delivers native Roslyn IDE Code Fix Providers:
-1. `MakePartialCodeFixProvider`: Fixes `ELM012` by adding the `partial` keyword.
-2. `MapIgnoreCodeFixProvider`: Fixes `ELM001` by adding `[MapIgnore("Member")]`.
-3. `MapPropertyCodeFixProvider`: Fixes `ELM001` by adding `[MapProperty("Source", "Destination")]`.
-4. `MapNullFallbackCodeFixProvider`: Fixes `ELM004` by adding `[MapNullFallback("Member", "default!")]`.
-5. `MapFactoryCodeFixProvider`: Fixes `ELM007` by adding `[MapFactory("Create")]`.
-6. `AddPartialMappingMethodCodeFixProvider`: Fixes `ELM003` (unsupported type conversion) by adding a typed `partial` mapping method signature to the mapper class, prompting the developer to provide a hand-written implementation for the unsupported type pair.
+`EricksonLopez.Mapper.Analyzers` delivers 6 Roslyn IDE Code Fix Providers:
+1. `MakePartialCodeFixProvider` (`ELM012`)
+2. `MapIgnoreCodeFixProvider` (`ELM001`)
+3. `MapPropertyCodeFixProvider` (`ELM001`)
+4. `MapNullFallbackCodeFixProvider` (`ELM004`)
+5. `MapFactoryCodeFixProvider` (`ELM007`)
+6. `AddPartialMappingMethodCodeFixProvider` (`ELM003`)
 
 ## Consequences
 
 ### Positive
-- Actionable compiler errors with exact squiggly spans in Visual Studio, VS Code, JetBrains Rider, and `dotnet build`.
-- IDE code fixers automate resolving mapping ambiguities and nullability mismatches with one click.
-- 100% stable Roslyn compiler execution with zero unhandled exceptions.
+- 1:1 parity between active descriptors in code and `docs/rules/elm*.md`.
+- Cooperative, exception-free Roslyn execution even on incomplete syntax trees.

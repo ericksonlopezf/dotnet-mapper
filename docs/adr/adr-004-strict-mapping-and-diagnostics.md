@@ -1,43 +1,44 @@
 # ADR-004: Strict Mapping Engine and Compile-Time Diagnostics
 
 ## Status
-Accepted
+Accepted (Updated for v3.0.0)
 
 ## Date
-2026-08-13
+2026-08-13 (Updated: 2026-12-10)
 
-**Status**: Accepted
-**Date**: 2026-08-13
 **Deciders**: EricksonLopez.Mapper Architecture Team
 
 ## Context
 
-A common source of production bugs in object mapping is "silent failure." When a new property is added to a DTO but forgotten in the domain model (or vice versa), traditional mappers (AutoMapper, Mapster) silently ignore it, producing default values (`null`/`0`) and causing downstream bugs that are hard to trace.
+Silent mapping drift — forgetting to map a newly added DTO property or silently dropping a `required` member — is a leading source of runtime bugs in traditional mappers.
 
 ## Decision
 
-Adopt a **Fail-Fast at Compile-Time** philosophy with Strict Mode enabled by default (`StrictMapping = true` on `[Mapper]`).
+Adopt a **Fail-Fast at Compile-Time** philosophy with Strict Mode enabled by default (`StrictMapping = true`).
 
-In Strict Mode, every destination member **must** be either:
-1. Automatically mapped by convention (exact or case-insensitive name match).
-2. Explicitly remapped via `[MapProperty("source", "dest")]`.
-3. Explicitly excluded via `[MapIgnore("dest")]`.
+### 1. Configuration Precedence
+Effective `StrictMapping` and enum settings resolve strictly in order:
+$$\textbf{Method} > \textbf{Mapper Class/Interface} > \textbf{Assembly } (\texttt{[assembly: MapperDefaults]})$$
 
-If a destination member is left unhandled, the generator emits **ELM001: UnmappedDestinationMember** — a C# compiler error that blocks the build.
+### 2. Strict Mode Member Guarantees
+In Strict Mode (`StrictMapping = true`), every destination member or constructor/factory parameter **must** be satisfied via:
+1. Convention match (exact `Ordinal`, then case-insensitive `OrdinalIgnoreCase`, or `ELM005` on ambiguity).
+2. Explicit `[MapProperty("source", "dest")]` (validated via `ELM018` and `ELM027`).
+3. Explicit `[MapValue("dest", "expr")]` (validated via `ELM026`).
+4. Explicit `[MapIgnore("dest")]` (emitting `ELM029` if destination member does not exist or conflicts with `[MapProperty]`).
 
-Strict Mode can be disabled per mapper: `[Mapper(StrictMapping = false)]`.
+If left unhandled, the generator emits **`ELM001`** (Error).
 
-## Alternatives Considered
-
-- **Lenient by default (warning only):** Only warning on unmapped properties. Rejected — contradicts the predictability goal and creates "silent mapping drift" during refactoring.
-- **Runtime validation (`AssertConfigurationIsValid()`):** AutoMapper approach. Rejected — failures occur in production, not at build time.
+### 3. Invariants That Cannot Be Weakened by `StrictMapping = false`
+Even when `StrictMapping = false` is configured:
+- **`ELM004` (Nullability Mismatch)** is **NEVER** suppressed — mapping `T?` to `T` (including collection element nullability) always requires `[MapNullFallback]` or matching nullability.
+- **`required` destination members** cannot be silently dropped by `StrictMapping = false`, `[MapIgnore]`, or `[MapIgnoreSource]` — omitting a `required` member emits **`ELM028`** instead of letting the compiler fail opaquely with `CS9035`.
 
 ## Consequences
 
 ### Positive
-- High confidence during refactoring. Evolving a DTO guarantees the mapping is updated.
-- Mapping failures are diagnosed at the earliest possible moment (compile time).
+- Eliminates silent data loss and `CS9035` surprises across refactoring.
+- Null-safety guarantees hold unconditionally across strict and non-strict mappers.
 
 ### Negative
-- More explicit configuration required when developers intentionally want to skip properties.
-- `[MapIgnore]` becomes a required part of the API surface.
+- Explicit `[MapIgnore]` or `[MapNullFallback]` annotations are required when omitting optional destination properties or converting nullable values.

@@ -2,14 +2,11 @@
 using System;
 using System.Threading;
 using AwesomeAssertions;
+using EricksonLopez.Mapper.Generator.Tests.Infrastructure;
 using Xunit;
 
 namespace EricksonLopez.Mapper.Generator.Tests.Core;
 
-/// <summary>
-/// Contains unit tests that verify proper propagation and handling of <see cref="CancellationToken"/>
-/// throughout the <see cref="MapperGenerator"/> incremental pipeline.
-/// </summary>
 public class CancellationTokenTests
 {
     [Fact]

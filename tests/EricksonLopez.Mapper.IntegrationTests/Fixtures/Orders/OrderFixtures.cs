@@ -10,6 +10,7 @@ namespace EricksonLopez.Mapper.IntegrationTests.Fixtures;
 public enum SourceRole { User = 1, Admin = 2, Manager = 3 }
 public enum TargetRole { User = 100, Admin = 200, Manager = 300 }
 
+[EricksonLopez.Mapper.ValueObject]
 public readonly record struct CustomerId(Guid Value);
 
 public class AddressEntity

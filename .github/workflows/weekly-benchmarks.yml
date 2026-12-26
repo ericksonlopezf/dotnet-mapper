@@ -21,9 +21,16 @@ on:
         default: "*"
         type: string
 
+concurrency:
+  group: weekly-benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+permissions:
+  contents: read
 
 jobs:
   benchmark:
@@ -40,20 +47,10 @@ jobs:
           ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Setup .NET (multi-version for cross-TFM benchmarks)
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: |
-            8.0.x
-            9.0.x
             10.0.x
-
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.Mapper.snk
-          fi
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.Mapper.slnx
@@ -62,7 +59,7 @@ jobs:
         run: dotnet build EricksonLopez.Mapper.slnx --no-restore --configuration Release
 
       # ─── Run BenchmarkDotNet ─────────────────────────────────────────────
-      # --runtimes net8.0 net9.0 net10.0: runs each benchmark on .NET 8, 9, and 10
+      # --runtimes net10.0: runs each benchmark on .NET 10 LTS
       # NOTICE: '--job short' is REMOVED to perform the Default Job (Deep Review)
       - name: Run benchmarks
         run: |
@@ -73,13 +70,13 @@ jobs:
             --framework net10.0 \
             -- \
             --filter "${{ inputs.benchmark-filter || '*' }}" \
-            --runtimes net8.0 net9.0 net10.0 \
+            --runtimes net10.0 \
             --exporters json markdown \
             --artifacts ./benchmarks/results
 
       - name: Upload benchmark results as artifact
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: weekly-benchmark-results-${{ github.run_id }}
           path: benchmarks/results/

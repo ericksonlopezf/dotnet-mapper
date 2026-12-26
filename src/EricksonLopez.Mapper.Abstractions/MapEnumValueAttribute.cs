@@ -25,10 +25,14 @@ public sealed class MapEnumValueAttribute : Attribute
     /// <summary>
     /// Initializes a new instance of the <see cref="MapEnumValueAttribute"/> class with explicit source and destination enum values.
     /// </summary>
-    /// <param name="source">The source enum member value</param>
-    /// <param name="target">The destination enum member value</param>
+    /// <param name="source">The source enum member value.</param>
+    /// <param name="target">The destination enum member value.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="target"/> is <see langword="null"/>.</exception>
     public MapEnumValueAttribute(object source, object target)
     {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(target);
+
         Source = source;
         Target = target;
     }

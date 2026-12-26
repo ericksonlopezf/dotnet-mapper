@@ -1,13 +1,10 @@
 # ADR-D06: Automatic Reverse Mapping Rejected
 
 ## Status
-Rejected
+Rejected (Permanent Non-Goal)
 
 ## Date
-2026-08-13
-
-**Status**: Accepted  
-**Date**: 2026-08-13
+2026-08-13 (Updated: v3.0.0)
 
 ## Decision
 
@@ -30,6 +27,6 @@ dto.Email (string) → new Email(dto.Email) // may throw if invalid
 ```
 Auto-reversing cannot handle this semantic difference.
 
-## NON_GOALS.md
+## Non-Goals Index
 
-See `NON_GOALS.md` for this documented as a non-goal.
+See [ADR-000: Non-Goals and Rejections](adr-000-non-goals-and-rejections.md) for the complete non-goals catalog.

@@ -113,8 +113,8 @@ In `Program.cs`:
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// Register all generated [Mapper] classes as Singletons
-builder.Services.AddGeneratedMappers();
+// Register all accessible generated [Mapper] classes in assembly MyApp via TryAddSingleton (default)
+builder.Services.AddMyAppMappers();
 
 var app = builder.Build();
 
@@ -201,6 +201,6 @@ public partial class CustomerMapper
 
 | Lifetime | Usage in EricksonLopez.Mapper | Rationale |
 |---|---|---|
-| **Singleton** | Default generated via `AddGeneratedMappers()` | Mappers are completely stateless pure functions; thread-safe across concurrent requests. |
-| **Static (No DI)** | `[Mapper] public static partial class` | Fastest execution, zero DI resolution overhead, ideal for hot paths and LINQ projections. |
-| **Scoped / Transient** | Only if injecting stateful `IConverter` dependencies | If a converter relies on a scoped DbContext or HttpContext, register that mapper instance explicitly. |
+| **Singleton** | Default generated via `Add{Assembly}Mappers()` | Mappers are completely stateless pure functions; thread-safe across concurrent requests. |
+| **Static (No DI)** | `[Mapper] public static partial class` | Fastest execution, zero DI resolution overhead, ideal for hot paths and in-memory LINQ projections. |
+| **Scoped / Transient** | Configured via `Lifetime = MapperServiceLifetime.Scoped` | Use when injecting scoped `IConverter` dependencies (e.g., tenant context or `DbContext`) to prevent captive dependencies. |

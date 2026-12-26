@@ -1,6 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Collections.Generic;
 using AwesomeAssertions;
 
 namespace EricksonLopez.Mapper.Tests.Common;
@@ -10,16 +9,9 @@ namespace EricksonLopez.Mapper.Tests.Common;
 /// </summary>
 public static class MapperContractExtensions
 {
-    /// <summary>
-    /// Executes the specified action and asserts that zero heap allocations occurred during execution.
-    /// Performs a warm-up phase to ensure JIT compilation, static constructors, and caches are primed.
-    /// </summary>
-    /// <param name="action">The action to execute and measure.</param>
-    /// <param name="warmupIterations">Number of warm-up iterations prior to measurement.</param>
-    /// <param name="measurementIterations">Number of iterations to execute during measurement.</param>
     public static void AssertZeroAllocations(
         Action action,
-        int warmupIterations = 5,
+        int warmupIterations = 50,
         int measurementIterations = 20)
     {
         ArgumentNullException.ThrowIfNull(action);

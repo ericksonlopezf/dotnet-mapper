@@ -11,17 +11,14 @@
       "!**/*.g.cs",
       "!**/*.AssemblyInfo.cs",
       "!IsExternalInit.cs",
-      "!RoslynInvariants.cs",
-      "!EquatableArray.cs",
-      "!EquatableArrayExtensions.cs",
-      "!Models/**"
+      "!RoslynInvariants.cs"
     ],
     "thresholds": {
       "high": 100,
       "low": 98,
       "break": 95
     },
-    "coverage-analysis": "off",
+    "coverage-analysis": "all",
     "concurrency": 2,
     "reporters": [
       "html",

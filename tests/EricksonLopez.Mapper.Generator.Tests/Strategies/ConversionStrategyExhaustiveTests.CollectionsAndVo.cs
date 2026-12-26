@@ -49,10 +49,11 @@ public partial class ColTypesMapper
 ";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("TryGetNonEnumeratedCount(source.Col1, out int _c2)");
-        output.Should().Contain("TryGetNonEnumeratedCount(source.Col2, out int _c3)");
+        output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Col1.Count)");
+        output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Col2.Count)");
         output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Col3.Count)");
         output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Col4.Count)");
+        output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Col5.Count)");
         output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Col6.Count)");
         output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Col7.Count)");
     }
@@ -91,7 +92,7 @@ public partial class VoAttrMapper
     }
 
     [Fact]
-    public void Resolve_WhenUseConverterHasNonMatchingTypeArgs_ShouldEmitELM003()
+    public void Resolve_WhenUseConverterHasNonMatchingTypeArgs_ShouldEmitELM013AndSuppressELM003()
     {
         string source = @"
 
@@ -113,7 +114,8 @@ public partial class MismatchConvMapper
 }
 ";
         var (diagnostics, _) = GeneratorTestHelper.RunGeneratorSimple(source);
-        diagnostics.Should().Contain(d => d.Id == "ELM003");
+        diagnostics.Should().Contain(d => d.Id == "ELM013");
+        diagnostics.Should().NotContain(d => d.Id == "ELM003");
     }
 
     [Fact]
@@ -282,7 +284,7 @@ public partial class ReadOnlyColMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("TryGetNonEnumeratedCount(source.Items");
+        output.Should().Contain("new global::System.Collections.Generic.List<int>(source.Items.Count)");
     }
 
     [Fact]
@@ -551,7 +553,7 @@ public partial class NestedCollectionMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("new global::System.Collections.Generic.Dictionary<string, global::System.Collections.Generic.List<global::TestNamespace.ItemDest>>(source.Categories.Count)");
+        output.Should().Contain("new global::System.Collections.Generic.Dictionary<string, global::System.Collections.Generic.List<global::TestNamespace.ItemDest>>(source.Categories.Count, source.Categories.Comparer)");
         output.Should().Contain("new global::System.Collections.Generic.List<global::TestNamespace.ItemDest>(");
     }
 
@@ -633,7 +635,7 @@ public partial class HashSetMapper
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         output.Should().Contain("new global::System.Collections.Generic.HashSet<int>(source.FromList.Count)");
         output.Should().Contain("new global::System.Collections.Generic.HashSet<int>(source.FromArray.Length)");
-        output.Should().Contain("FromHashSet = source.FromHashSet");
+        output.Should().Contain("new global::System.Collections.Generic.HashSet<int>(source.FromHashSet.Count, source.FromHashSet.Comparer)");
     }
 
     [Fact]

@@ -2,18 +2,31 @@
 const fs = require('fs');
 const path = require('path');
 
-function loadThresholds(configPath = 'stryker-config.json') {
-  let thresholds = { high: 100, low: 98, break: 95 };
+const TIER_DEFAULTS = {
+  Abstractions: { high: 100, low: 98, break: 95 },
+  DomainPrimitives: { high: 100, low: 98, break: 95 },
+  Result: { high: 100, low: 98, break: 95 },
+  Mapster: { high: 100, low: 98, break: 95 },
+  Analyzers: { high: 100, low: 98, break: 95 },
+  Generator: { high: 100, low: 98, break: 95 },
+};
+
+function loadThresholds(configPath, pkgName) {
+  const fallback = TIER_DEFAULTS[pkgName] || { high: 100, low: 98, break: 95 };
   try {
-    if (fs.existsSync(configPath)) {
+    if (configPath && fs.existsSync(configPath)) {
       const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
       const t = config['stryker-config']?.thresholds || config.thresholds || {};
-      thresholds = { high: t.high ?? 100, low: t.low ?? 98, break: t.break ?? 95 };
+      return {
+        high: t.high ?? fallback.high,
+        low: t.low ?? fallback.low,
+        break: t.break ?? fallback.break,
+      };
     }
   } catch (err) {
     console.warn(`Could not parse ${configPath}: ${err.message}`);
   }
-  return thresholds;
+  return fallback;
 }
 
 function findJsonReports(dir) {
@@ -33,38 +46,48 @@ function findJsonReports(dir) {
 
 function main() {
   const targetDir = process.argv[2] || 'StrykerOutput/ci';
-  const pkgName = process.argv[3] || 'Mapper';
-  const configFile = process.argv[4] || 'stryker-config.json';
+  const pkgName = process.argv[3] || 'Abstractions';
+  const configFile = process.argv[4] || `stryker-${pkgName.toLowerCase()}-config.json`;
 
-  const thresholds = loadThresholds(configFile);
+  const thresholds = loadThresholds(configFile, pkgName);
   let score = 0;
   let killed = 0;
+  let survived = 0;
+  let timeout = 0;
+  let noCoverage = 0;
   let total = 0;
   let foundReport = false;
 
-  const jsonFiles = findJsonReports(targetDir);
+  const jsonFiles = findJsonReports(targetDir).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   if (jsonFiles.length > 0) {
     try {
       const data = JSON.parse(fs.readFileSync(jsonFiles[0], 'utf8'));
-      if (data.mutationScore !== undefined) {
-        score = Number(data.mutationScore);
-      }
       const files = data.files || {};
       for (const f of Object.values(files)) {
         for (const m of (f.mutants || [])) {
           const st = String(m.status || '').toLowerCase();
-          if (st === 'killed' || st === 'timeout') {
+          if (st === 'killed') {
             killed++;
             total++;
-          } else if (st === 'survived' || st === 'nocoverage') {
+          } else if (st === 'timeout') {
+            timeout++;
+            killed++;
+            total++;
+          } else if (st === 'survived') {
+            survived++;
+            total++;
+          } else if (st === 'nocoverage') {
+            noCoverage++;
             total++;
           }
         }
       }
-      if (total > 0 && data.mutationScore === undefined) {
+      if (data.mutationScore !== undefined && data.mutationScore !== null && !Number.isNaN(Number(data.mutationScore))) {
+        score = Math.round(Number(data.mutationScore) * 100) / 100;
+      } else if (total > 0) {
         score = Math.round((killed / total) * 10000) / 100;
-      } else if (total === 0) {
-        score = 100;
+      } else {
+        score = 0;
       }
       foundReport = true;
     } catch (err) {
@@ -72,15 +95,13 @@ function main() {
     }
   }
 
-  const passedGate = foundReport && (score >= thresholds.break || total === 0);
+  const passedGate = foundReport && total > 0 && score >= thresholds.break;
   let statusLabel = '❌ FAILED';
-  if (foundReport) {
-    if (score >= thresholds.high || total === 0) statusLabel = '✅ HIGH';
+  if (foundReport && total > 0) {
+    if (score >= thresholds.high) statusLabel = '✅ HIGH';
     else if (score >= thresholds.low) statusLabel = '🟡 LOW';
     else if (score >= thresholds.break) statusLabel = '🟠 WARNING';
     else statusLabel = '❌ FAILED';
-  } else {
-    statusLabel = '❌ FAILED';
   }
 
   const sha = process.env.GITHUB_SHA || 'unknown';
@@ -89,13 +110,15 @@ function main() {
   const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com';
   const runUrl = repo && runId ? `${serverUrl}/${repo}/actions/runs/${runId}` : '';
 
-  // Save metadata artifact
   const metadata = {
     package: pkgName,
     commit_sha: sha,
     execution_date: new Date().toISOString(),
     mutation_score: score,
     mutants_killed: killed,
+    mutants_survived: survived,
+    mutants_timeout: timeout,
+    mutants_no_coverage: noCoverage,
     total_mutants: total,
     threshold_high: thresholds.high,
     threshold_low: thresholds.low,
@@ -108,7 +131,6 @@ function main() {
   fs.mkdirSync('StrykerOutput', { recursive: true });
   fs.writeFileSync(path.join('StrykerOutput', `summary-${pkgName}.json`), JSON.stringify(metadata, null, 2));
 
-  // Write Step Summary
   const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (stepSummaryPath) {
     const summary = `
@@ -118,6 +140,9 @@ function main() {
 |--------|-------|
 | **Mutation Score** | **${score}%** |
 | **Mutants Killed** | ${killed} |
+| **Mutants Survived** | ${survived} |
+| **Mutants Timeout** | ${timeout} |
+| **No Coverage** | ${noCoverage} |
 | **Total Mutants** | ${total} |
 | **Threshold High** | ≥${thresholds.high}% |
 | **Threshold Low** | ≥${thresholds.low}% |
@@ -129,7 +154,6 @@ function main() {
     fs.appendFileSync(stepSummaryPath, summary);
   }
 
-  // Set GitHub Output
   const outputPath = process.env.GITHUB_OUTPUT;
   if (outputPath) {
     fs.appendFileSync(outputPath, `score=${score}\n`);
@@ -140,6 +164,9 @@ function main() {
   }
 
   console.log(`[${pkgName}] Stryker Score: ${score}% (${killed}/${total}) - ${statusLabel}`);
+  if (!passedGate) {
+    process.exitCode = 1;
+  }
 }
 
 main();

@@ -8,12 +8,6 @@ using Xunit;
 
 namespace EricksonLopez.Mapper.Generator.Tests.Features;
 
-/// <summary>
-/// Audit Suite 20: Silent Data Corruption Attack and Verification Tests.
-/// Validates that the compiler and generator detect, warn, or reject conditions
-/// that could cause silent data loss, precision truncation, enum misalignment,
-/// or accidental reference sharing.
-/// </summary>
 public class SilentDataCorruptionTests
 {
     [Fact]
@@ -117,7 +111,7 @@ public partial class CustomerMapper
     }
 
     [Fact]
-    public void DateOnlyToDateTimeOffset_ShouldEmitExplicitConversionWithUtcOffset()
+    public void TemporalConversion_WhenDateOnlyToDateTimeOffset_ShouldEmitExplicitConversionWithUtcOffset()
     {
         // Vector: Temporal conversions can cause timezone drift if not strictly UTC or explicitly converted.
         string source = @"

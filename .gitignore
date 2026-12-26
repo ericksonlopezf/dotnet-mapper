@@ -128,7 +128,9 @@ _ReSharper*/
 *.local
 *.pfx
 *.snk
+!EricksonLopez.snk
 *.publishsettings
+.agents/
 
 # -----------------------------------------------------------------------------
 # 9. Operating System Artifacts
@@ -160,10 +162,6 @@ $RECYCLE.BIN/
 *.swo
 
 # -----------------------------------------------------------------------------
-# 10. Scratch, Audits & Local Reports
+# 10. Scratch & Local Reports
 # -----------------------------------------------------------------------------
 scratch/
-AUDIT.md
-REVIEW.md
-audit.md
-review.md

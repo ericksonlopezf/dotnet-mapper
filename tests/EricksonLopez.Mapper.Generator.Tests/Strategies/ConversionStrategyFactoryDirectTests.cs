@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using AwesomeAssertions;
 using EricksonLopez.Mapper.Generator.Models;
+using EricksonLopez.Mapper.Generator.Tests.Infrastructure;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
@@ -19,7 +20,7 @@ public class ConversionStrategyFactoryDirectTests
         return CSharpCompilation.Create(
             "TestAssembly",
             new[] { syntaxTree },
-            Basic.Reference.Assemblies.Net80.References.All,
+            GeneratorTestHelper.BclReferences,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
@@ -157,8 +158,20 @@ public class Wrapper
 
         var strategy = ConversionStrategyFactory.GetConversionStrategy(src, dst, new List<IMethodSymbol>(), diagnostics, Location.None, "NumProp", isStrict: true);
 
-        strategy.Should().BeOfType<ConversionStrategy.DirectAssignment>();
-        diagnostics.Should().BeEmpty();
+        bool losesPrecisionToFloat =
+            (srcType is SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 && dstType == SpecialType.System_Single) ||
+            (srcType is SpecialType.System_Int64 or SpecialType.System_UInt64 && dstType == SpecialType.System_Double);
+
+        if (losesPrecisionToFloat)
+        {
+            strategy.Should().BeOfType<ConversionStrategy.BuiltinConversion>();
+            diagnostics.Should().ContainSingle(d => d.Id == "ELM015");
+        }
+        else
+        {
+            strategy.Should().BeOfType<ConversionStrategy.DirectAssignment>();
+            diagnostics.Should().BeEmpty();
+        }
     }
 
     [Theory]
@@ -195,9 +208,20 @@ public class Wrapper
 
         strategy.Should().BeOfType<ConversionStrategy.BuiltinConversion>();
         var builtin = (ConversionStrategy.BuiltinConversion)strategy;
-        builtin.ExpressionTemplate.Should().StartWith("(").And.EndWith("({0})");
+        bool isFloatDst = dstType is SpecialType.System_Single or SpecialType.System_Double;
+        if (isFloatDst)
+        {
+            builtin.ExpressionTemplate.Should().StartWith("(").And.EndWith("({0})");
+        }
+        else
+        {
+            builtin.ExpressionTemplate.Should().StartWith("checked((").And.EndWith("({0}))");
+        }
         diagnostics.Should().ContainSingle();
-        diagnostics[0].Id.Should().Be("ELM015");
+        string expectedId = (srcType == SpecialType.System_Decimal && dstType is SpecialType.System_Double or SpecialType.System_Single)
+            ? "ELM025"
+            : "ELM015";
+        diagnostics[0].Id.Should().Be(expectedId);
         diagnostics[0].FilePath.Should().Be("TestSource.cs");
     }
 
@@ -302,7 +326,7 @@ public enum DstEnum { Alpha = 1, Second = 2 }
     }
 
     [Fact]
-    public void GetConversionStrategy_WhenEnumToEnumByNameMissingStrictVsNonStrict()
+    public void GetConversionStrategy_WhenEnumToEnumByNameMissing_ShouldRespectStrictVsNonStrict()
     {
         string code = @"
 public enum SrcEnum { A = 1, MissingMember = 2 }
@@ -377,7 +401,7 @@ public enum MySampleEnum { A = 1 }
         var strategy = ConversionStrategyFactory.GetConversionStrategy(enumType, strType, new List<IMethodSymbol>(), diagnostics, Location.None, "Prop", isStrict: true);
 
         strategy.Should().BeOfType<ConversionStrategy.BuiltinConversion>();
-        ((ConversionStrategy.BuiltinConversion)strategy).ExpressionTemplate.Should().Be("{0}.ToString()");
+        ((ConversionStrategy.BuiltinConversion)strategy).ExpressionTemplate.Should().Be("({0}) switch { global::MySampleEnum.A => nameof(global::MySampleEnum.A), var _e{1} => _e{1}.ToString() }");
     }
 
     [Fact]
@@ -395,7 +419,8 @@ public enum MySampleEnum { A = 1 }
         var strategy = ConversionStrategyFactory.GetConversionStrategy(strType, enumType, new List<IMethodSymbol>(), diagnostics, loc, "Prop", isStrict: true);
 
         strategy.Should().BeOfType<ConversionStrategy.BuiltinConversion>();
-        ((ConversionStrategy.BuiltinConversion)strategy).ExpressionTemplate.Should().Contain("Enum.Parse<global::MySampleEnum>({0})");
+        ((ConversionStrategy.BuiltinConversion)strategy).ExpressionTemplate.Should().Contain("Enum.Parse<global::MySampleEnum>({0}, false)");
+        ((ConversionStrategy.BuiltinConversion)strategy).ExpressionTemplate.Should().Contain("Enum.IsDefined<global::MySampleEnum>");
         diagnostics.Should().ContainSingle();
         diagnostics[0].Id.Should().Be("ELM016");
         diagnostics[0].FilePath.Should().Be("TestSource.cs");
@@ -437,10 +462,11 @@ public enum MySampleEnum { A = 1 }
 
         // DateTime <-> DateTimeOffset
         var s3 = ConversionStrategyFactory.GetConversionStrategy(dt, dto, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
-        ((ConversionStrategy.BuiltinConversion)s3).ExpressionTemplate.Should().Be("new global::System.DateTimeOffset({0})");
+        ((ConversionStrategy.BuiltinConversion)s3).ExpressionTemplate.Should().Be("({0}) switch { var _dt{1} => _dt{1}.Kind == global::System.DateTimeKind.Unspecified ? new global::System.DateTimeOffset(_dt{1}, global::System.TimeSpan.Zero) : _dt{1}.Kind == global::System.DateTimeKind.Utc ? new global::System.DateTimeOffset(_dt{1}) : new global::System.DateTimeOffset(_dt{1}.ToUniversalTime()) }");
 
         var s4 = ConversionStrategyFactory.GetConversionStrategy(dto, dt, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
-        ((ConversionStrategy.BuiltinConversion)s4).ExpressionTemplate.Should().Be("({0}).DateTime");
+        ((ConversionStrategy.BuiltinConversion)s4).ExpressionTemplate.Should().Be("({0}).UtcDateTime");
+        diagnostics.Should().Contain(d => d.Id == "ELM030");
 
         // DateOnly -> DateTimeOffset
         var s5 = ConversionStrategyFactory.GetConversionStrategy(doType, dto, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
@@ -494,22 +520,27 @@ public class VoWithAttribute
     public VoWithAttribute(string name) { Name = name; }
 }
 
+[ValueObject]
 public class VoWithValueProp
 {
     public string Value { get; set; } = """";
     public VoWithValueProp(string value) { Value = value; }
 }
 
+[ValueObject]
 public readonly record struct ReadOnlyRecordStructVo(string Code);
+
+public readonly record struct UnmarkedRecordStruct(string Code);
 ";
         var comp = CreateCompilation(code);
         var voAttr = comp.GetTypeByMetadataName("VoWithAttribute")!;
         var voVal = comp.GetTypeByMetadataName("VoWithValueProp")!;
         var voStruct = comp.GetTypeByMetadataName("ReadOnlyRecordStructVo")!;
+        var unmarked = comp.GetTypeByMetadataName("UnmarkedRecordStruct")!;
         var strType = comp.GetSpecialType(SpecialType.System_String);
         var diagnostics = new List<DiagnosticInfo>();
 
-        // Primitive -> VO (Kind 0)
+        // Explicit [ValueObject] -> Kind 0 & Kind 1
         var s1 = ConversionStrategyFactory.GetConversionStrategy(strType, voVal, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
         s1.Should().BeOfType<ConversionStrategy.ValueObjectMapping>();
         ((ConversionStrategy.ValueObjectMapping)s1).Kind.Should().Be(0);
@@ -517,6 +548,10 @@ public readonly record struct ReadOnlyRecordStructVo(string Code);
         var s2 = ConversionStrategyFactory.GetConversionStrategy(strType, voStruct, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
         s2.Should().BeOfType<ConversionStrategy.ValueObjectMapping>();
         ((ConversionStrategy.ValueObjectMapping)s2).Kind.Should().Be(0);
+
+        // Unmarked readonly record struct without [ValueObject] -> Unsupported (ELM-AUDIT-CONV-003)
+        var sUnmarked = ConversionStrategyFactory.GetConversionStrategy(strType, unmarked, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
+        sUnmarked.Should().BeOfType<ConversionStrategy.Unsupported>();
 
         // VO -> Primitive (Kind 1)
         var s3 = ConversionStrategyFactory.GetConversionStrategy(voVal, strType, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
@@ -918,6 +953,7 @@ public class VoWithLongAttr
     public VoWithLongAttr(string code) { Code = code; }
 }
 
+[ValueObject]
 public class VoWithPrivateProp
 {
     private string Hidden { get; set; } = """";
@@ -932,6 +968,7 @@ public class MultiPropVo
     public MultiPropVo(string val1, string val2) { Val1 = val1; Val2 = val2; }
 }
 
+[ValueObject]
 public class StaticPropVo
 {
     public static string Default => """";
@@ -1016,12 +1053,12 @@ public record class RecordClassVo(string Name);
         var s3bSource = ConversionStrategyFactory.GetConversionStrategy(nonRecordRoWithoutVal, strType, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
         s3bSource.Should().BeOfType<ConversionStrategy.Unsupported>();
 
-        // NonRecordReadOnlyStruct with Value prop -> matches hasValueProp
+        // NonRecordReadOnlyStruct without [ValueObject] -> Unsupported (ELM-AUDIT-CONV-003)
         var s4 = ConversionStrategyFactory.GetConversionStrategy(strType, nonRecordRoStruct, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
-        s4.Should().BeOfType<ConversionStrategy.ValueObjectMapping>();
+        s4.Should().BeOfType<ConversionStrategy.Unsupported>();
 
         var s4Source = ConversionStrategyFactory.GetConversionStrategy(nonRecordRoStruct, strType, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
-        s4Source.Should().BeOfType<ConversionStrategy.ValueObjectMapping>();
+        s4Source.Should().BeOfType<ConversionStrategy.Unsupported>();
 
         // RecordClass without attribute and without Value prop -> not VO
         var s5 = ConversionStrategyFactory.GetConversionStrategy(strType, recordClass, new List<IMethodSymbol>(), diagnostics, Location.None, "P", isStrict: true);
@@ -1107,7 +1144,7 @@ public class TypesHolder
     }
 
     [Fact]
-    public void GetConversionStrategy_WhenEnumByNameCaseSensitivityAndGate1()
+    public void GetConversionStrategy_WhenEnumByNameCaseSensitivityAndGate1_ShouldEmitExpectedStrategy()
     {
         string code = @"
 public enum LowerEnum { alpha = 1, beta = 2 }

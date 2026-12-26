@@ -2,19 +2,28 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>EricksonLopez.Mapper.AotSmokeTest</RootNamespace>
     <AssemblyName>EricksonLopez.Mapper.AotSmokeTest</AssemblyName>
     <Nullable>enable</Nullable>
     <PublishAot>true</PublishAot>
     <StripSymbols>true</StripSymbols>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsTestProject>false</IsTestProject>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\EricksonLopez.Mapper\EricksonLopez.Mapper.csproj" />
-    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Generator\EricksonLopez.Mapper.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper\EricksonLopez.Mapper.csproj" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;TrimMode;TrimmerSingleWarn" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Abstractions\EricksonLopez.Mapper.Abstractions.csproj" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;TrimMode;TrimmerSingleWarn" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.DomainPrimitives\EricksonLopez.Mapper.DomainPrimitives.csproj" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;TrimMode;TrimmerSingleWarn" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Result\EricksonLopez.Mapper.Result.csproj" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;TrimMode;TrimmerSingleWarn" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Generator\EricksonLopez.Mapper.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;TrimMode;TrimmerSingleWarn" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Mapper.Analyzers\EricksonLopez.Mapper.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;TrimMode;TrimmerSingleWarn" />
   </ItemGroup>
 
 </Project>

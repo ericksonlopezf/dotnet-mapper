@@ -3,6 +3,7 @@ using System;
 using AutoFixture.Xunit2;
 using AwesomeAssertions;
 using FsCheck;
+using FsCheck.Fluent;
 using FsCheck.Xunit;
 using Xunit;
 
@@ -56,11 +57,12 @@ public class AttributesTests
     }
 
     [Property]
-    public bool MapPropertyAttribute_WhenArbitraryStringsProvided_ShouldSetProperties(NonNull<string> source, NonNull<string> destination)
-    {
-        var sut = new MapPropertyAttribute(source.Get, destination.Get);
-        return sut.SourceName == source.Get && sut.DestinationName == destination.Get;
-    }
+    public Property MapPropertyAttribute_WhenArbitraryStringsProvided_ShouldSetProperties(NonNull<string> source, NonNull<string> destination)
+        => Prop.When(!string.IsNullOrWhiteSpace(source.Get) && !string.IsNullOrWhiteSpace(destination.Get), () =>
+        {
+            var sut = new MapPropertyAttribute(source.Get, destination.Get);
+            return sut.SourceName == source.Get && sut.DestinationName == destination.Get;
+        });
 
     [Fact]
     public void MapIgnoreAttribute_WhenConstructorCalled_ShouldSetDestinationName()
@@ -73,11 +75,12 @@ public class AttributesTests
     }
 
     [Property]
-    public bool MapIgnoreAttribute_WhenArbitraryStringProvided_ShouldSetDestinationName(NonNull<string> destination)
-    {
-        var sut = new MapIgnoreAttribute(destination.Get);
-        return sut.DestinationName == destination.Get;
-    }
+    public Property MapIgnoreAttribute_WhenArbitraryStringProvided_ShouldSetDestinationName(NonNull<string> destination)
+        => Prop.When(!string.IsNullOrWhiteSpace(destination.Get), () =>
+        {
+            var sut = new MapIgnoreAttribute(destination.Get);
+            return sut.DestinationName == destination.Get;
+        });
 
     [Fact]
     public void MapIgnoreSourceAttribute_WhenConstructorCalled_ShouldSetSourceName()
@@ -90,11 +93,12 @@ public class AttributesTests
     }
 
     [Property]
-    public bool MapIgnoreSourceAttribute_WhenArbitraryStringProvided_ShouldSetSourceName(NonNull<string> source)
-    {
-        var sut = new MapIgnoreSourceAttribute(source.Get);
-        return sut.SourceName == source.Get;
-    }
+    public Property MapIgnoreSourceAttribute_WhenArbitraryStringProvided_ShouldSetSourceName(NonNull<string> source)
+        => Prop.When(!string.IsNullOrWhiteSpace(source.Get), () =>
+        {
+            var sut = new MapIgnoreSourceAttribute(source.Get);
+            return sut.SourceName == source.Get;
+        });
 
     [Fact]
     public void MapDerivedTypeAttribute_WhenConstructorCalled_ShouldSetTypes()
@@ -122,11 +126,12 @@ public class AttributesTests
     }
 
     [Property]
-    public bool MapFactoryAttribute_WhenArbitraryStringProvided_ShouldSetMethodName(NonNull<string> methodName)
-    {
-        var sut = new MapFactoryAttribute(methodName.Get);
-        return sut.MethodName == methodName.Get;
-    }
+    public Property MapFactoryAttribute_WhenArbitraryStringProvided_ShouldSetMethodName(NonNull<string> methodName)
+        => Prop.When(!string.IsNullOrWhiteSpace(methodName.Get), () =>
+        {
+            var sut = new MapFactoryAttribute(methodName.Get);
+            return sut.MethodName == methodName.Get;
+        });
 
     [Fact]
     public void MapNullFallbackAttribute_WhenConstructorCalled_ShouldSetProperties()
@@ -140,13 +145,14 @@ public class AttributesTests
     }
 
     [Property]
-    public bool MapNullFallbackAttribute_WhenArbitraryStringsProvided_ShouldSetProperties(
+    public Property MapNullFallbackAttribute_WhenArbitraryStringsProvided_ShouldSetProperties(
         NonNull<string> destination,
         NonNull<string> fallback)
-    {
-        var sut = new MapNullFallbackAttribute(destination.Get, fallback.Get);
-        return sut.DestinationName == destination.Get && sut.FallbackExpression == fallback.Get;
-    }
+        => Prop.When(!string.IsNullOrWhiteSpace(destination.Get) && !string.IsNullOrWhiteSpace(fallback.Get), () =>
+        {
+            var sut = new MapNullFallbackAttribute(destination.Get, fallback.Get);
+            return sut.DestinationName == destination.Get && sut.FallbackExpression == fallback.Get;
+        });
 
     [Fact]
     public void UseConverterAttribute_WhenConstructorWithConverterTypeCalled_ShouldSetConverterType()
@@ -185,11 +191,12 @@ public class AttributesTests
     }
 
     [Property]
-    public bool UseConverterAttribute_WhenArbitraryStringProvided_ShouldSetConverterFieldName(NonNull<string> fieldName)
-    {
-        var sut = new UseConverterAttribute(fieldName.Get);
-        return sut.ConverterFieldName == fieldName.Get && sut.ConverterType == null;
-    }
+    public Property UseConverterAttribute_WhenArbitraryStringProvided_ShouldSetConverterFieldName(NonNull<string> fieldName)
+        => Prop.When(!string.IsNullOrWhiteSpace(fieldName.Get), () =>
+        {
+            var sut = new UseConverterAttribute(fieldName.Get);
+            return sut.ConverterFieldName == fieldName.Get && sut.ConverterType == null;
+        });
 
     [Fact]
     public void UseConverterAttribute_WhenConstructedWithFieldName_ShouldHaveNullConverterTypeAndExpectedFieldName()
@@ -212,12 +219,41 @@ public class AttributesTests
         sut.Should().NotBeNull();
         sut.Should().BeOfType<GenerateMapperRegistrationAttribute>();
         sut.TypeId.Should().Be(typeof(GenerateMapperRegistrationAttribute));
+        sut.MethodName.Should().BeNull();
+        sut.ClassName.Should().BeNull();
+        sut.Lifetime.Should().Be(MapperServiceLifetime.Singleton);
+        sut.IsPublic.Should().BeTrue();
 
         var usage = (AttributeUsageAttribute?)Attribute.GetCustomAttribute(typeof(GenerateMapperRegistrationAttribute), typeof(AttributeUsageAttribute));
         usage.Should().NotBeNull();
         usage!.ValidOn.Should().Be(AttributeTargets.Assembly);
         usage.Inherited.Should().BeFalse();
         usage.AllowMultiple.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("AddCustomMappers", "CustomMapperExtensions", MapperServiceLifetime.Scoped, false)]
+    [InlineData("AddTransientMappers", "TransientExtensions", MapperServiceLifetime.Transient, true)]
+    public void GenerateMapperRegistrationAttribute_WhenPropertiesSet_ShouldRoundtripAssignedValues(
+        string methodName,
+        string className,
+        MapperServiceLifetime lifetime,
+        bool isPublic)
+    {
+        // Act
+        var sut = new GenerateMapperRegistrationAttribute
+        {
+            MethodName = methodName,
+            ClassName = className,
+            Lifetime = lifetime,
+            IsPublic = isPublic
+        };
+
+        // Assert
+        sut.MethodName.Should().Be(methodName);
+        sut.ClassName.Should().Be(className);
+        sut.Lifetime.Should().Be(lifetime);
+        sut.IsPublic.Should().Be(isPublic);
     }
 
     [Fact]
@@ -324,13 +360,14 @@ public class AttributesTests
     }
 
     [Property]
-    public bool MapValueAttribute_WhenArbitraryStringsProvided_ShouldSetProperties(
+    public Property MapValueAttribute_WhenArbitraryStringsProvided_ShouldSetProperties(
         NonNull<string> destinationName,
         NonNull<string> valueExpression)
-    {
-        var sut = new MapValueAttribute(destinationName.Get, valueExpression.Get);
-        return sut.DestinationName == destinationName.Get && sut.ValueExpression == valueExpression.Get;
-    }
+        => Prop.When(!string.IsNullOrWhiteSpace(destinationName.Get) && !string.IsNullOrWhiteSpace(valueExpression.Get), () =>
+        {
+            var sut = new MapValueAttribute(destinationName.Get, valueExpression.Get);
+            return sut.DestinationName == destinationName.Get && sut.ValueExpression == valueExpression.Get;
+        });
 
     [Theory]
     [InlineData(typeof(MapperAttribute), AttributeTargets.Class | AttributeTargets.Interface, false, false)]
@@ -346,7 +383,7 @@ public class AttributesTests
     [InlineData(typeof(MapperDefaultsAttribute), AttributeTargets.Assembly, false, false)]
     [InlineData(typeof(EnumMappingStrategyAttribute), AttributeTargets.Class | AttributeTargets.Interface | AttributeTargets.Method, false, false)]
     [InlineData(typeof(MapEnumValueAttribute), AttributeTargets.Method, false, true)]
-    [InlineData(typeof(MapperIgnoreAttribute), AttributeTargets.Property | AttributeTargets.Field, false, false)]
+    [InlineData(typeof(MapperIgnoreAttribute), AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter, true, false)]
     [InlineData(typeof(MapValueAttribute), AttributeTargets.Method, false, true)]
     public void AttributeUsage_WhenInspected_ShouldHaveExpectedTargetsAndFlags(
         Type attributeType,
@@ -359,5 +396,64 @@ public class AttributesTests
         usage!.ValidOn.Should().Be(expectedTargets);
         usage.Inherited.Should().Be(expectedInherited);
         usage.AllowMultiple.Should().Be(expectedAllowMultiple);
+    }
+
+    [Fact]
+    public void AttributeConstructors_WhenNullStringProvided_ShouldThrowArgumentNullExceptionWithExpectedParamName()
+    {
+        AssertThrowsArgumentNull(() => _ = new MapPropertyAttribute(null!, "Dest"), "sourceName");
+        AssertThrowsArgumentNull(() => _ = new MapPropertyAttribute("Src", null!), "destinationName");
+        AssertThrowsArgumentNull(() => _ = new MapIgnoreAttribute(null!), "destinationName");
+        AssertThrowsArgumentNull(() => _ = new MapIgnoreSourceAttribute(null!), "sourceName");
+        AssertThrowsArgumentNull(() => _ = new MapFactoryAttribute(null!), "methodName");
+        AssertThrowsArgumentNull(() => _ = new MapNullFallbackAttribute(null!, "0"), "destinationName");
+        AssertThrowsArgumentNull(() => _ = new MapNullFallbackAttribute("Dest", null!), "fallbackExpression");
+        AssertThrowsArgumentNull(() => _ = new MapValueAttribute(null!, "0"), "destinationName");
+        AssertThrowsArgumentNull(() => _ = new MapValueAttribute("Dest", null!), "valueExpression");
+        AssertThrowsArgumentNull(() => _ = new UseConverterAttribute((string)null!), "converterFieldName");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AttributeConstructors_WhenEmptyOrWhitespaceStringProvided_ShouldThrowArgumentExceptionWithParamNameAndMessage(string invalid)
+    {
+        AssertThrowsArgumentWhitespace(() => _ = new MapPropertyAttribute(invalid, "Dest"), "sourceName");
+        AssertThrowsArgumentWhitespace(() => _ = new MapPropertyAttribute("Src", invalid), "destinationName");
+        AssertThrowsArgumentWhitespace(() => _ = new MapIgnoreAttribute(invalid), "destinationName");
+        AssertThrowsArgumentWhitespace(() => _ = new MapIgnoreSourceAttribute(invalid), "sourceName");
+        AssertThrowsArgumentWhitespace(() => _ = new MapFactoryAttribute(invalid), "methodName");
+        AssertThrowsArgumentWhitespace(() => _ = new MapNullFallbackAttribute(invalid, "0"), "destinationName");
+        AssertThrowsArgumentWhitespace(() => _ = new MapNullFallbackAttribute("Dest", invalid), "fallbackExpression");
+        AssertThrowsArgumentWhitespace(() => _ = new MapValueAttribute(invalid, "0"), "destinationName");
+        AssertThrowsArgumentWhitespace(() => _ = new MapValueAttribute("Dest", invalid), "valueExpression");
+        AssertThrowsArgumentWhitespace(() => _ = new UseConverterAttribute(invalid), "converterFieldName");
+    }
+
+    [Fact]
+    public void AttributeConstructors_WhenNullTypesOrEnumValuesProvided_ShouldThrowArgumentNullExceptionWithExpectedParamName()
+    {
+        AssertThrowsArgumentNull(() => _ = new MapDerivedTypeAttribute(null!, typeof(string)), "sourceType");
+        AssertThrowsArgumentNull(() => _ = new MapDerivedTypeAttribute(typeof(string), null!), "targetType");
+        AssertThrowsArgumentNull(() => _ = new UseConverterAttribute((Type)null!), "converterType");
+        AssertThrowsArgumentNull(() => _ = new MapEnumValueAttribute(null!, "B"), "source");
+        AssertThrowsArgumentNull(() => _ = new MapEnumValueAttribute("A", null!), "target");
+
+        new UseConverterAttribute("_field").ConverterType.Should().BeNull();
+    }
+
+    private static void AssertThrowsArgumentNull(Action action, string expectedParamName)
+    {
+        var exception = action.Should().ThrowExactly<ArgumentNullException>().Which;
+        exception.ParamName.Should().Be(expectedParamName);
+        exception.Message.Should().NotBeNullOrWhiteSpace();
+    }
+
+    private static void AssertThrowsArgumentWhitespace(Action action, string expectedParamName)
+    {
+        var exception = action.Should().ThrowExactly<ArgumentException>().Which;
+        exception.ParamName.Should().Be(expectedParamName);
+        exception.Message.Should().NotBeNullOrWhiteSpace();
+        exception.Message.Should().StartWith("Value cannot be null or whitespace.");
     }
 }

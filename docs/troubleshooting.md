@@ -48,13 +48,13 @@ Generated files will appear under `obj/Generated/EricksonLopez.Mapper.Generator/
 
 ### Q: Does the mapper support runtime `IQueryable` expression tree rewriting (`ProjectTo<T>`)?
 
-**A:** **No.** This is an explicit permanent non-goal ([ADR-D11](adr/adr-d11-no-iqueryable-projection.md)). Runtime expression tree rewriting breaks NativeAOT compilation and obscures SQL generation costs. Use static mappers inside standard LINQ `.Select()` projections.
+**A:** **No.** This is an explicit permanent non-goal ([ADR-D11](adr/adr-d11-no-iqueryable-projection.md)). Never invoke compiled `[Mapper]` methods inside EF Core `IQueryable<T>.Select(...)` queries, as EF Core cannot translate them to SQL. Always materialize rows first (e.g., `.AsNoTracking().ToListAsync(ct)`), then map in memory.
 
 ---
 
 ### Q: Can I inject services into generated mappers?
 
-**A:** Yes. When `[assembly: GenerateMapperRegistration]` is present, non-static mappers are registered as Singletons via `services.AddGeneratedMappers()`. You can inject converters or services into the partial mapper's constructor in a companion file, or reference injected converter fields using `[UseConverter(nameof(_myInjectedConverter))]`.
+**A:** Yes. When `[assembly: GenerateMapperRegistration]` is present, accessible non-static mappers are registered via `services.Add{SanitizedAssemblyName}Mappers()` (configurable via `Lifetime`, `MethodName`, `ClassName`, and `IsPublic`). You can inject dependencies into the partial mapper's constructor in a companion file, or reference injected converter fields using `[UseConverter(nameof(_myInjectedConverter))]`.
 
 ---
 
@@ -80,3 +80,11 @@ Generated files will appear under `obj/Generated/EricksonLopez.Mapper.Generator/
 | **`ELM016`** | Warning | String to enum runtime parsing risk | Validate string before mapping or use typed enums. |
 | **`ELM017`** | Error | Factory method specified in `[MapFactory]` not found | Verify factory method name and signature on destination type. |
 | **`ELM018`** | Warning | Duplicate `[MapProperty]` targeting same destination member | Remove the redundant attribute declaration. |
+| **`ELM025`** | Warning | `decimal` to `float`/`double`/`Half` precision loss | Keep `decimal` or supply explicit `IConverter`. |
+| **`ELM026`** | Error | Invalid C# expression or identifier in attribute | Supply valid single expression or identifier. |
+| **`ELM027`** | Error | Unresolvable dotted path segment in `[MapProperty]` | Fix intermediate property path segment. |
+| **`ELM028`** | Error | Unsupported declaration / omitted `required` / missing DI ref | Follow declaration contract (`ADR-D05`, `required`, DI ref). |
+| **`ELM029`** | Warning | Invalid or contradictory attribute usage | Fix unknown/duplicate/conflicting attribute arguments. |
+| **`ELM030`** | Warning | `DateTimeOffset -> DateTime` offset loss (`.UtcDateTime`) | Keep `DateTimeOffset` or use explicit converter. |
+
+See [docs/rules/index.md](rules/index.md) for detailed examples for every diagnostic (`ELM001`–`ELM030`, with `ELM019`–`ELM024` retired/reserved).

@@ -20,9 +20,18 @@ public sealed class MapIgnoreAttribute : Attribute
     /// <summary>
     /// Initializes a new instance of the <see cref="MapIgnoreAttribute"/> class with the specified destination member name.
     /// </summary>
-    /// <param name="destinationName">The name of the destination member to exclude from mapping</param>
+    /// <param name="destinationName">The name of the destination member to exclude from mapping.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="destinationName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="destinationName"/> is empty or consists only of white-space characters.</exception>
     public MapIgnoreAttribute(string destinationName)
     {
+        ArgumentNullException.ThrowIfNull(destinationName);
+
+        if (string.IsNullOrWhiteSpace(destinationName))
+        {
+            throw new ArgumentException("Value cannot be null or whitespace.", nameof(destinationName));
+        }
+
         DestinationName = destinationName;
     }
 }

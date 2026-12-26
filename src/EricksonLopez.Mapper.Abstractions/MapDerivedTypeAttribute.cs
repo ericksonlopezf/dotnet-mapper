@@ -26,10 +26,14 @@ public sealed class MapDerivedTypeAttribute : Attribute
     /// <summary>
     /// Initializes a new instance of the <see cref="MapDerivedTypeAttribute"/> class with the specified source and target types.
     /// </summary>
-    /// <param name="sourceType">The derived source type to match at runtime</param>
-    /// <param name="targetType">The derived destination type to instantiate</param>
+    /// <param name="sourceType">The derived source type to match at runtime.</param>
+    /// <param name="targetType">The derived destination type to instantiate.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="sourceType"/> or <paramref name="targetType"/> is <see langword="null"/>.</exception>
     public MapDerivedTypeAttribute(Type sourceType, Type targetType)
     {
+        ArgumentNullException.ThrowIfNull(sourceType);
+        ArgumentNullException.ThrowIfNull(targetType);
+
         SourceType = sourceType;
         TargetType = targetType;
     }

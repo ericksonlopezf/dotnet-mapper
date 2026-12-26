@@ -1,7 +1,9 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using AwesomeAssertions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -1026,6 +1028,257 @@ public class CycleDetectorTests
         diagnostics[0].Args.AsImmutableArray().Should().ContainSingle().Which.Should().Be("M1");
         // M2 MUST NOT be reported
         diagnostics.SelectMany(d => d.Args).Should().NotContain("M2");
+    }
+
+    [Fact]
+    public void ELM_AUDIT_CYC_001_Depth30DiamondDag_CompletesUnder10MillisecondsWithZeroCycles()
+    {
+        const int depth = 30;
+        var methods = new List<Models.MethodMapping>(depth * 2);
+
+        for (int i = 0; i < depth; i++)
+        {
+            if (i < depth - 1)
+            {
+                string nextA = $"Node_{i + 1}_A";
+                string nextB = $"Node_{i + 1}_B";
+
+                methods.Add(CreateMethod($"Node_{i}_A")
+                    .WithSourceType($"Src_{i}_A")
+                    .WithTargetType($"Tgt_{i}_A")
+                    .AddMember("Left", "Left", Invocation(nextA))
+                    .AddMember("Right", "Right", Invocation(nextB))
+                    .Build());
+
+                methods.Add(CreateMethod($"Node_{i}_B")
+                    .WithSourceType($"Src_{i}_B")
+                    .WithTargetType($"Tgt_{i}_B")
+                    .AddMember("Left", "Left", Invocation(nextA))
+                    .AddMember("Right", "Right", Invocation(nextB))
+                    .Build());
+            }
+            else
+            {
+                methods.Add(CreateMethod($"Node_{i}_A")
+                    .WithSourceType($"Src_{i}_A")
+                    .WithTargetType($"Tgt_{i}_A")
+                    .AddMember("Val", "Val", Direct())
+                    .Build());
+
+                methods.Add(CreateMethod($"Node_{i}_B")
+                    .WithSourceType($"Src_{i}_B")
+                    .WithTargetType($"Tgt_{i}_B")
+                    .AddMember("Val", "Val", Direct())
+                    .Build());
+            }
+        }
+
+        var location = CreateMockLocation("DiamondDag.cs");
+
+        // Warm up JIT once
+        var warmupDiags = new List<Models.DiagnosticInfo>();
+        CycleDetector.DetectCycles(new List<Models.MethodMapping> { methods[^1] }, warmupDiags, location);
+
+        var diagnostics = new List<Models.DiagnosticInfo>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        CycleDetector.DetectCycles(methods, diagnostics, location);
+        sw.Stop();
+
+        diagnostics.Should().BeEmpty();
+        sw.ElapsedMilliseconds.Should().BeLessThan(10, "2-color cycle detection must run in O(V+E), avoiding 2^30 exponential blowup");
+    }
+
+    [Fact]
+    public void DetectCycles_When25000NodeAcyclicChainOnConstrainedStack_ShouldCompleteWithoutStackOverflowAndEmitZeroDiagnostics()
+    {
+        const int nodeCount = 25_000;
+        var methods = new List<Models.MethodMapping>(nodeCount);
+        for (int i = 0; i < nodeCount; i++)
+        {
+            var builder = CreateMethod($"Node_{i}")
+                .WithSourceType($"Src_{i}")
+                .WithTargetType($"Tgt_{i}");
+
+            if (i < nodeCount - 1)
+            {
+                builder.AddMember("Next", "Next", Invocation($"Node_{i + 1}", methodKey: $"Node_{i + 1}(Src_{i + 1})"));
+            }
+            else
+            {
+                builder.AddMember("Val", "Val", Direct());
+            }
+
+            methods.Add(builder.Build());
+        }
+
+        var diagnostics = new List<Models.DiagnosticInfo>();
+        var location = CreateMockLocation("DeepAcyclicChain.cs");
+        Exception? threadException = null;
+
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                CycleDetector.DetectCycles(methods, diagnostics, location);
+            }
+            catch (Exception ex)
+            {
+                threadException = ex;
+            }
+        }, maxStackSize: 256 * 1024);
+
+        worker.Start();
+        worker.Join();
+
+        threadException.Should().BeNull();
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DetectCycles_When25000NodeCyclicChainOnConstrainedStack_ShouldDetectCycleForAllNodesWithoutStackOverflow()
+    {
+        const int nodeCount = 25_000;
+        var methods = new List<Models.MethodMapping>(nodeCount);
+        for (int i = 0; i < nodeCount; i++)
+        {
+            int nextIndex = (i + 1) % nodeCount;
+            methods.Add(CreateMethod($"Node_{i}")
+                .WithSourceType($"Src_{i}")
+                .WithTargetType($"Tgt_{i}")
+                .AddMember("Next", "Next", Invocation($"Node_{nextIndex}", methodKey: $"Node_{nextIndex}(Src_{nextIndex})"))
+                .Build());
+        }
+
+        var diagnostics = new List<Models.DiagnosticInfo>();
+        var location = CreateMockLocation("DeepCyclicChain.cs");
+        Exception? threadException = null;
+
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                CycleDetector.DetectCycles(methods, diagnostics, location);
+            }
+            catch (Exception ex)
+            {
+                threadException = ex;
+            }
+        }, maxStackSize: 256 * 1024);
+
+        worker.Start();
+        worker.Join();
+
+        threadException.Should().BeNull();
+        diagnostics.Should().HaveCount(nodeCount);
+        diagnostics.Should().OnlyContain(d => d.Id == "ELM010");
+    }
+
+    [Fact]
+    public void DetectCycles_When25000NodeChainLeadsIntoSelfCycle_ShouldMarkPrefixAndCycleInLinearTime()
+    {
+        const int prefixCount = 24_999;
+        const int acyclicBranchCount = 1_000;
+        const int expectedCyclicCount = prefixCount + 1;
+
+        var methods = new List<Models.MethodMapping>(expectedCyclicCount + acyclicBranchCount);
+
+        for (int i = 0; i < prefixCount; i++)
+        {
+            string nextName = i < prefixCount - 1 ? $"Prefix_{i + 1}" : "CycleNode";
+            string nextSrc = i < prefixCount - 1 ? $"SrcPrefix_{i + 1}" : "SrcCycle";
+
+            methods.Add(CreateMethod($"Prefix_{i}")
+                .WithSourceType($"SrcPrefix_{i}")
+                .WithTargetType($"TgtPrefix_{i}")
+                .AddMember("Next", "Next", Invocation(nextName, methodKey: $"{nextName}({nextSrc})"))
+                .Build());
+        }
+
+        methods.Add(CreateMethod("CycleNode")
+            .WithSourceType("SrcCycle")
+            .WithTargetType("TgtCycle")
+            .AddMember("Self", "Self", Invocation("CycleNode", methodKey: "CycleNode(SrcCycle)"))
+            .Build());
+
+        for (int i = 0; i < acyclicBranchCount; i++)
+        {
+            var builder = CreateMethod($"Acyclic_{i}")
+                .WithSourceType($"SrcAcyclic_{i}")
+                .WithTargetType($"TgtAcyclic_{i}");
+
+            if (i < acyclicBranchCount - 1)
+            {
+                builder.AddMember("Next", "Next", Invocation($"Acyclic_{i + 1}", methodKey: $"Acyclic_{i + 1}(SrcAcyclic_{i + 1})"));
+            }
+            else
+            {
+                builder.AddMember("Val", "Val", Direct());
+            }
+
+            methods.Add(builder.Build());
+        }
+
+        var diagnostics = new List<Models.DiagnosticInfo>();
+        var location = CreateMockLocation("DeepPrefixIntoSelfCycle.cs");
+        Exception? threadException = null;
+        long elapsedMs = 0;
+
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                CycleDetector.DetectCycles(methods, diagnostics, location);
+                sw.Stop();
+                elapsedMs = sw.ElapsedMilliseconds;
+            }
+            catch (Exception ex)
+            {
+                threadException = ex;
+            }
+        }, maxStackSize: 256 * 1024);
+
+        worker.Start();
+        worker.Join();
+
+        threadException.Should().BeNull();
+        diagnostics.Should().HaveCount(expectedCyclicCount);
+        diagnostics.Should().OnlyContain(d => d.Id == "ELM010");
+        diagnostics.Should().NotContain(d => d.Args.Any(a => a.StartsWith("Acyclic_", StringComparison.Ordinal)));
+        elapsedMs.Should().BeLessThan(5_000, "iterative CycleDetector must complete 26,000 nodes in O(V+E) linear time");
+    }
+
+    [Fact]
+    public void DetectCycles_WhenCancellationRequestedMidIterativeTraversal_ShouldThrowOperationCanceledException()
+    {
+        const int nodeCount = 100;
+        var methods = new List<Models.MethodMapping>(nodeCount);
+        for (int i = 0; i < nodeCount; i++)
+        {
+            var builder = CreateMethod($"CancelNode_{i}")
+                .WithSourceType($"SrcCancel_{i}")
+                .WithTargetType($"TgtCancel_{i}");
+
+            if (i < nodeCount - 1)
+            {
+                builder.AddMember("Next", "Next", Invocation($"CancelNode_{i + 1}", methodKey: $"CancelNode_{i + 1}(SrcCancel_{i + 1})"));
+            }
+            else
+            {
+                builder.AddMember("Val", "Val", Direct());
+            }
+
+            methods.Add(builder.Build());
+        }
+
+        var diagnostics = new List<Models.DiagnosticInfo>();
+        var location = CreateMockLocation("Cancellation.cs");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Action act = () => CycleDetector.DetectCycles(methods, diagnostics, location, cts.Token);
+
+        act.Should().Throw<OperationCanceledException>();
     }
 }
 

@@ -1,17 +1,16 @@
 # ADR-D05: Existing Instance Mapping Rejected
 
 ## Status
-Rejected
+Rejected (Permanent Non-Goal)
 
 ## Date
-2026-08-13
-
-**Status**: Accepted  
-**Date**: 2026-08-13
+2026-08-13 (Updated: v3.0.0)
 
 ## Decision
 
-The `Map(source, destination)` pattern — mapping into an existing instance — is **rejected**.
+The `Map(source, destination)` pattern — mapping into an existing instance — is **rejected**. Declaring a 2-parameter `void` mapping method emits compile-time error [`ELM028`](../rules/elm028.md).
+
+See [ADR-000](adr-000-non-goals-and-rejections.md) for the master non-goals index.
 
 ## Rationale
 

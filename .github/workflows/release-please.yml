@@ -21,11 +21,11 @@
 #        the NuGet packages.
 #
 # Commit message examples:
-#   fix: correct FrozenDictionary null reference in mapperOptions
-#   feat: add StorageBuilder.WithDatabase() factory
-#   feat!: remove deprecated Option.Switch() — use Execute() instead
-#   docs: update ADR-016 with C# 13 static abstract interface note
-#   chore(deps): bump Npgsql from 8.0.3 to 8.0.4
+#   fix: correct FrozenDictionary null reference in MemberResolutionEngine
+#   feat: add [MapFactory] support for static factory overloads
+#   feat!: require explicit TypeAdapterConfig in MapsterConverter
+#   docs: update ADR-008 with 4-tier mutation thresholds
+#   chore(deps): bump Microsoft.CodeAnalysis.CSharp from 4.8.0 to 4.12.0
 # ─────────────────────────────────────────────────────────────────────────────────
 
 name: Release Please
@@ -35,14 +35,20 @@ on:
     branches:
       - main
 
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:
     name: Release Please
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
 
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -54,10 +60,9 @@ jobs:
 
     steps:
       - name: Release Please
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         id: release
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: .release-please-config.json
           manifest-file: .release-please-manifest.json
 

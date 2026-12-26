@@ -14,4 +14,6 @@ internal record MethodMapping(
     bool IsStrict,
     EquatableArray<DerivedTypeMapping> DerivedTypes,
     string? CustomConverter = null,
-    string? CustomConverterField = null);
+    string? CustomConverterField = null,
+    string Accessibility = "public",
+    string ParameterName = "source");

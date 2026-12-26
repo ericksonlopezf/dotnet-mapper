@@ -8,7 +8,15 @@ EricksonLopez.Mapper.EnumMappingStrategyAttribute.IgnoreCase.get -> bool
 EricksonLopez.Mapper.EnumMappingStrategyAttribute.IgnoreCase.set -> void
 EricksonLopez.Mapper.EnumMappingStrategyAttribute.Strategy.get -> EricksonLopez.Mapper.EnumMappingStrategy
 EricksonLopez.Mapper.GenerateMapperRegistrationAttribute
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.ClassName.get -> string?
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.ClassName.set -> void
 EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.GenerateMapperRegistrationAttribute() -> void
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.IsPublic.get -> bool
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.IsPublic.set -> void
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.Lifetime.get -> EricksonLopez.Mapper.MapperServiceLifetime
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.Lifetime.set -> void
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.MethodName.get -> string?
+EricksonLopez.Mapper.GenerateMapperRegistrationAttribute.MethodName.set -> void
 EricksonLopez.Mapper.IConverter<TSource, TDestination>
 EricksonLopez.Mapper.IConverter<TSource, TDestination>.Convert(TSource source) -> TDestination
 EricksonLopez.Mapper.MapDerivedTypeAttribute
@@ -54,9 +62,13 @@ EricksonLopez.Mapper.MapperDefaultsAttribute.StrictMapping.get -> bool
 EricksonLopez.Mapper.MapperDefaultsAttribute.StrictMapping.set -> void
 EricksonLopez.Mapper.MapperIgnoreAttribute
 EricksonLopez.Mapper.MapperIgnoreAttribute.MapperIgnoreAttribute() -> void
+EricksonLopez.Mapper.MapperServiceLifetime
+EricksonLopez.Mapper.MapperServiceLifetime.Scoped = 1 -> EricksonLopez.Mapper.MapperServiceLifetime
+EricksonLopez.Mapper.MapperServiceLifetime.Singleton = 0 -> EricksonLopez.Mapper.MapperServiceLifetime
+EricksonLopez.Mapper.MapperServiceLifetime.Transient = 2 -> EricksonLopez.Mapper.MapperServiceLifetime
 EricksonLopez.Mapper.UseConverterAttribute
 EricksonLopez.Mapper.UseConverterAttribute.ConverterFieldName.get -> string?
-EricksonLopez.Mapper.UseConverterAttribute.ConverterType.get -> System.Type!
+EricksonLopez.Mapper.UseConverterAttribute.ConverterType.get -> System.Type?
 EricksonLopez.Mapper.UseConverterAttribute.UseConverterAttribute(System.Type! converterType) -> void
 EricksonLopez.Mapper.UseConverterAttribute.UseConverterAttribute(string! converterFieldName) -> void
 EricksonLopez.Mapper.ValueObjectAttribute

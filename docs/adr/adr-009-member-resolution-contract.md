@@ -1,46 +1,38 @@
-# ADR-009: Member Resolution and Mapping Contract
+# ADR-009: Member Resolution, Explicit Value Objects, and Diamond Interface Contract
 
 ## Status
-Accepted
+Accepted (Updated for v3.0.0)
 
 ## Date
-2026-08-13
+2026-08-13 (Updated: 2026-12-10)
 
-**Status**: Accepted
-**Date**: 2026-08-13
 **Deciders**: EricksonLopez.Mapper Architecture Team
 
 ## Context
 
-The generator must define an explicit, deterministic contract for how source members are matched to destination members. Ambiguity in case-sensitivity, field vs. property resolution, or precedence rules leads to unpredictable behavior.
+Deterministic member resolution requires explicit boundaries around property matching, inheritance hierarchies, and domain Value Object unwrapping/wrapping so unrelated DTOs with a `.Value` property are never accidentally hijacked.
 
 ## Decision
 
-The mapping contract is strictly limited to **public properties** and **public constructor parameters**. Public fields are excluded to enforce standard DTO design practices.
+### 1. Public Properties and Constructor/Factory Parameters Only
+The mapping contract inspects **public readable/writable properties** and **public constructor / `[MapFactory]` parameters**. Public fields are excluded ([ADR-D01](adr-d01-no-field-mapping.md)).
 
-Resolution rules (evaluated in order):
+### 2. Member Resolution Precedence
+For each destination member or parameter:
+1. **Explicit `[MapValue]` or `[MapProperty]` override** (validated via `ELM026`, `ELM027`, `ELM018`).
+2. **Exact name match** (`StringComparison.Ordinal`).
+3. **Case-insensitive match** (`StringComparison.OrdinalIgnoreCase`).
+4. **Ambiguity detection (`ELM005`)**: Multiple source properties matching case-insensitively — **including diamond interface inheritance** (`interface IC : IA, IB` declaring colliding properties) — emit `ELM005`.
+5. **Unmatched handling**: Emits `ELM001` under `StrictMapping = true`, or `ELM028` if the omitted destination member is `required` even under `StrictMapping = false`.
+6. **`[MapperIgnore]` inheritance**: `[MapperIgnore]` has `Inherited = true` and walks `OverriddenProperty` chains.
 
-1. **Explicit override wins**: `[MapProperty("sourceName", "destName")]` always takes precedence.
-2. **Exact name match**: Case-sensitive equality between source and destination property names.
-3. **Case-insensitive match**: PascalCase vs. camelCase normalization (e.g., `name` → `Name`).
-4. **Ambiguous match**: If two source properties match case-insensitively → **ELM005**.
-5. **No match + StrictMapping = true**: **ELM001**.
-6. **No match + StrictMapping = false**: Silently skipped.
-
-**Nullability rule**: Mapping `string?` → `string` without an explicit fallback emits **ELM004**. The generator never invents default values. Use `[MapNullFallback("dest", "\"\"")]` to resolve.
-
-**Type compatibility**: The generator only maps semantically-equivalent types. It will not auto-map `Guid` → `UserId` (strongly typed ID) unless an explicit `[UseConverter]` is provided.
-
-## Alternatives Considered
-
-- **Include public fields:** Rejected for MVP to limit API surface and avoid resolution ambiguities.
-- **Convention-based structural wrappers (Guid → UserId):** Rejected — implicit domain leakage violates the Explicitness principle (see ADR-D07).
+### 3. Explicit Value Object Opt-In (No Heuristic Hijacking)
+Automatic Value Object wrapping/unwrapping **requires explicit opt-in** via `[ValueObject]` or a verified `EricksonLopez.DomainPrimitives` interface (`IDomainPrimitive<,>`, `IStrongId<,>`, `IEntityId<>`) with a single unwrapped value property:
+- Arbitrary classes or DTOs that merely happen to expose a `.Value` property are **never** treated as Value Objects.
+- Captures the actual property name (`ValuePropertyName`, e.g., `Amount` on `Money(decimal Amount)`), supports `static Create(TValue)` when constructors are `private`, and guards against recursive `Value` cycles (`ELM003`, zero `StackOverflowException`).
 
 ## Consequences
 
 ### Positive
-- Deterministic, predictable mapping. Developers always know why a property was or wasn't mapped.
-- Explicit configuration surfaces intent in the code.
-
-### Negative
-- Extra `[UseConverter]` declarations required for strongly typed IDs unless `[ValueObject]` is used.
+- Eliminates accidental hijacking of DTOs with `.Value` properties and fixes `CS0229` on diamond interfaces.
+- Supports custom property names on `[ValueObject]` types (e.g., `Money(decimal Amount)`).

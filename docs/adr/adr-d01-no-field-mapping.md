@@ -1,17 +1,16 @@
 # ADR-D01: Field Mapping Rejected
 
 ## Status
-Rejected
+Rejected (Permanent Non-Goal)
 
 ## Date
-2026-08-13
-
-**Status**: Accepted  
-**Date**: 2026-08-13
+2026-08-13 (Updated: v3.0.0)
 
 ## Decision
 
-EricksonLopez.Mapper does **not** support field mapping (e.g., `public int _count`).
+EricksonLopez.Mapper does **not** support field mapping (e.g., `public int _count`). Under `StrictMapping = true`, field-only destination DTOs or `ValueTuple` targets that would silently drop all data emit `ELM006`.
+
+See [ADR-000](adr-000-non-goals-and-rejections.md) for the master non-goals index.
 
 ## Rationale
 

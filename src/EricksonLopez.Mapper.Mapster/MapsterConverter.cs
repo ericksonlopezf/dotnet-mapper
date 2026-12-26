@@ -1,6 +1,8 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using EricksonLopez.Mapper;
 using Mapster;
 
@@ -10,8 +12,8 @@ namespace EricksonLopez.Mapper.Mapster;
 /// Provides an adapter that delegates object conversion to Mapster's mapping engine.
 /// </summary>
 /// <remarks>
-/// <strong>Native AOT / Trimming Warning:</strong> Mapster uses reflection and dynamic code generation internally.
-/// This adapter is <em>not</em> compatible with Native AOT or trimmed builds.
+/// Native AOT / Trimming Warning: Mapster uses reflection and dynamic code generation internally.
+/// This adapter is not compatible with Native AOT or trimmed builds.
 /// The package declares <c>IsAotCompatible=false</c> and <c>IsTrimmable=false</c> to document this constraint.
 /// Use a source-generated <see cref="IConverter{TSource,TDestination}"/> for AOT scenarios.
 /// </remarks>
@@ -23,19 +25,10 @@ public sealed class MapsterConverter<TSource, TDestination> : IConverter<TSource
     private readonly TypeAdapterConfig _config;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MapsterConverter{TSource, TDestination}"/> class using global Mapster configuration.
-    /// </summary>
-    [RequiresUnreferencedCode(AotWarningMessage)]
-    [RequiresDynamicCode(AotWarningMessage)]
-    public MapsterConverter() : this(TypeAdapterConfig.GlobalSettings)
-    {
-    }
-
-    /// <summary>
     /// Initializes a new instance of the <see cref="MapsterConverter{TSource, TDestination}"/> class with the specified Mapster configuration.
     /// </summary>
-    /// <param name="config">The Mapster configuration instance to use for mapping</param>
-    /// <exception cref="ArgumentNullException"><paramref name="config"/> is <see langword="null"/></exception>
+    /// <param name="config">The Mapster configuration instance to use for mapping.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="config"/> is <see langword="null"/>.</exception>
     [RequiresUnreferencedCode(AotWarningMessage)]
     [RequiresDynamicCode(AotWarningMessage)]
     public MapsterConverter(TypeAdapterConfig config)
@@ -45,6 +38,22 @@ public sealed class MapsterConverter<TSource, TDestination> : IConverter<TSource
     }
 
     /// <inheritdoc/>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
     public TDestination Convert(TSource source)
-        => source.Adapt<TDestination>(_config)!;
+    {
+        if (!typeof(TSource).IsValueType)
+        {
+            if (Unsafe.As<TSource, object?>(ref source) is null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+        }
+        else if (Nullable.GetUnderlyingType(typeof(TSource)) is not null
+                 && EqualityComparer<TSource>.Default.Equals(source, default!))
+        {
+            throw new ArgumentNullException(nameof(source));
+        }
+
+        return source.Adapt<TSource, TDestination>(_config)!;
+    }
 }

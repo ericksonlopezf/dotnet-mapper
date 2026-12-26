@@ -1,29 +1,29 @@
 # ADR-019: Modern and Immutable Collection Mapping Support
 
 ## Status
-Accepted
+Accepted (Updated for v3.0.0)
 
 ## Date
-2026-09-04
+2026-09-04 (Updated: 2026-12-10)
 
 ## Context
-High-performance DDD enterprise applications frequently use `ImmutableArray<T>`, `ImmutableList<T>`, and .NET 8+ `FrozenSet<T>` and `FrozenDictionary<TKey, TValue>` for immutable value objects and aggregate read models.
 
-Mapping into these collection types requires optimal builder semantics without allocating intermediate discardable arrays or lists whenever possible.
+Modern `.NET 10 LTS` applications rely on `ImmutableArray<T>`, `ImmutableList<T>`, `ImmutableHashSet<T>`, `ImmutableDictionary<K,V>`, `FrozenSet<T>`, and `FrozenDictionary<K,V>` across read models and domain aggregates.
 
 ## Decision
-Support direct mapping into modern collection types:
-1. **`ImmutableArray<T>`**: Emits `ImmutableArray.CreateBuilder<T>(source.Count)` for known-size collections, or `.ToImmutableArray()`.
-2. **`ImmutableList<T>`**: Emits `ImmutableList.CreateBuilder<T>()`, populates elements with transformations, and calls `.ToImmutable()`.
-3. **`FrozenSet<T>`**: Transforms items to a `HashSet<T>` and emits `.ToFrozenSet()`.
-4. **`FrozenDictionary<TKey, TValue>`**: Transforms entries and emits `.ToFrozenDictionary()`.
-5. **Standard `List<T>`, `T[]`, `HashSet<T>`, `Dictionary<K, V>`**: Pre-sizes collections using source `.Count` / `.Length` where available to prevent intermediate reallocations.
+
+Support direct compile-time mapping for all modern immutable and frozen collections (plus `Span<T>`/`ReadOnlySpan<T>` sources):
+
+1. **`ImmutableArray<T>`**: Checked before `IReadOnlyCollection<T>`; uses `ImmutableArray.CreateBuilder<T>(count)` + `.ToImmutable()` (and guards `!source.IsDefault` when reading `ImmutableArray<T>` sources).
+2. **`ImmutableList<T>`**: Uses `ImmutableList.CreateBuilder<T>()` + `.ToImmutable()`.
+3. **`ImmutableHashSet<T>`**: Populates pre-sized `HashSet<T>` and finalizes via `ImmutableHashSet.ToImmutableHashSet(builder[, source.Comparer])`.
+4. **`FrozenSet<T>`**: Populates pre-sized `HashSet<T>` and finalizes via `FrozenSet.ToFrozenSet(builder[, source.Comparer])`.
+5. **`ImmutableDictionary<K,V>`**: Populates pre-sized `Dictionary<K,V>` and finalizes via `ImmutableDictionary.ToImmutableDictionary(builder[, source.Comparer])`.
+6. **`FrozenDictionary<K,V>`**: Populates pre-sized `Dictionary<K,V>` and finalizes via `FrozenDictionary.ToFrozenDictionary(builder[, source.Comparer])`.
+7. **Same-Type Immutable Assignment**: Direct copy when source and target are identical immutable types (with `!IsDefault` check for `ImmutableArray<T>`), whereas mutable same-type collections (`List<T>`, `T[]`, `HashSet<T>`, `Dictionary<K,V>`) are always deep-cloned ([ADR-006](adr-006-collection-and-nested-mapping.md)).
 
 ## Consequences
-### Positive
-- Direct support for state-of-the-art .NET collection primitives.
-- Minimized heap allocations and memory footprint.
-- Full Native AOT compatibility.
 
-### Negative
-- `FrozenSet<T>` and `FrozenDictionary<TKey, TValue>` are available on .NET 8.0+ targets.
+### Positive
+- Complete coverage of `System.Collections.Immutable` and `System.Collections.Frozen` with comparer preservation.
+- Zero `NullReferenceException` on `default(ImmutableArray<T>)`.

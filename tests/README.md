@@ -17,7 +17,7 @@ tests/
 │   ├── Strategies/                           # Conversion strategy tests (Exhaustive, Enums, Primitives, Collections)
 │   └── Snapshots/                            # Module snapshots (Core, Collections, Constructors, Diagnostics, Polymorphism, SpecialTypes)
 ├── EricksonLopez.Mapper.Analyzers.Tests/     # DiagnosticAnalyzer and 6 Roslyn CodeFixProvider tests
-├── EricksonLopez.Mapper.IntegrationTests/    # End-to-end multi-target (.NET 8/9/10) and concurrency integration tests
+├── EricksonLopez.Mapper.IntegrationTests/    # End-to-end (.NET 10 LTS) and concurrency integration tests
 │   ├── Fixtures/                             # Domain fixture modules (Orders, Products/Invoices, Animals, Customer/Branches)
 │   ├── ConcurrentExecutionIntegrationTests.cs# Multi-threaded stress and thread-safety tests
 │   ├── DependencyInjectionIntegrationTests.cs# ServiceCollection mapper resolution and lifecycle tests
@@ -114,17 +114,16 @@ pwsh ./scripts/run-stryker.ps1 -Config "stryker-config.json" -MutationLevel "Sta
 | **Result** | **90%** | 95% | 100% | Functional extensions with 100% active mutant kills |
 | **DomainPrimitives** | **90%** | 95% | 100% | Primitive converters with 100% active mutant kills |
 | **Mapster** | **90%** | 95% | 100% | Interoperability adapter with 100% active mutant kills |
-| **Analyzers** | **75%** | 80% | 90% | DiagnosticAnalyzer and 6 CodeFixProviders verified via Roslyn testing harness |
-| **Generator** | **75%** | 80% | 90% | Baseline ~78% documented in ADR-008 due to Roslyn AST syntax traversal branches |
+| **Analyzers** | **80%** | 85% | 90% | DiagnosticAnalyzer and 6 CodeFixProviders verified via Roslyn testing harness |
+| **Generator** | **80%** | 85% | 90% | Roslyn source generator and incremental pipeline verified against ADR-008 |
 
 ---
 
 ## 5. Target Framework Architecture (TFMs)
 
-- **`EricksonLopez.Mapper.Abstractions`**: Multi-TFM (`netstandard2.0;net8.0;net9.0;net10.0`).
-- **`EricksonLopez.Mapper`**: Multi-TFM (`net8.0;net9.0;net10.0`) supporting consumers on all modern .NET releases.
-- **`EricksonLopez.Mapper.Abstractions.Tests` and `IntegrationTests`**: Compile and execute across all 3 TFMs (`net8.0`, `net9.0`, `net10.0`) to guarantee binary and runtime compatibility.
-- **`EricksonLopez.Mapper.Generator` and `EricksonLopez.Mapper.Analyzers`**: Target `netstandard2.0` (Roslyn compiler host compatibility requirement). Test projects target `net8.0`.
+- **`EricksonLopez.Mapper`, `Abstractions`, `DomainPrimitives`, `Mapster`, and `Result`**: Pure `net10.0` (`.NET 10 LTS`).
+- **`EricksonLopez.Mapper.Generator` and `EricksonLopez.Mapper.Analyzers`**: Target `netstandard2.0` exclusively (Roslyn compiler host compatibility requirement).
+- **All 8 Test Suites (`tests/*`)**: Target `net10.0` to verify runtime, Roslyn compilation, packaging, and Native AOT execution contracts.
 
 ---
 

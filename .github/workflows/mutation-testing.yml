@@ -2,20 +2,18 @@
 name: Mutation Testing (Stryker)
 
 # ─── Purpose ─────────────────────────────────────────────────────────────────
-# Runs Stryker.NET mutation testing across all EricksonLopez.Mapper packages:
-#   • Core Library (EricksonLopez.Mapper)
-#   • Abstractions (EricksonLopez.Mapper.Abstractions)
-#   • Analyzers (EricksonLopez.Mapper.Analyzers)
-#   • DomainPrimitives (EricksonLopez.Mapper.DomainPrimitives)
-#   • Generator (EricksonLopez.Mapper.Generator)
-#   • Mapster Bridge (EricksonLopez.Mapper.Mapster)
-#   • Result Integration (EricksonLopez.Mapper.Result)
+# Runs Stryker.NET mutation testing across all 6 code-bearing EricksonLopez.Mapper packages:
+#   • Abstractions (EricksonLopez.Mapper.Abstractions)         — Tier 2 (95 / 92 / 88)
+#   • DomainPrimitives (EricksonLopez.Mapper.DomainPrimitives) — Tier 2 (95 / 92 / 88)
+#   • Result (EricksonLopez.Mapper.Result)                     — Tier 2 (95 / 92 / 88)
+#   • Mapster (EricksonLopez.Mapper.Mapster)                   — Tier 2 (95 / 92 / 88)
+#   • Analyzers (EricksonLopez.Mapper.Analyzers)               — Tier 3 (90 / 85 / 80)
+#   • Generator (EricksonLopez.Mapper.Generator)               — Tier 4 (90 / 85 / 80)
 #
-# Threshold policy (single source of truth defined in stryker-*.json):
-#   • high  (≥100%) — ✅ HIGH
-#   • low   (≥ 98%) — 🟡 LOW
-#   • warn  (≥ 95%) — 🟠 WARNING (approaching break threshold)
-#   • break (< 95%) — ❌ FAILED (Stryker exits with non-zero code)
+# Threshold policy (single source of truth defined in stryker-*-config.json per ADR-008):
+#   • high  — ✅ HIGH
+#   • low   — 🟡 LOW
+#   • break — 🟠 WARNING (below break is ❌ FAILED)
 # ─────────────────────────────────────────────────────────────────────────────
 
 on:
@@ -62,32 +60,34 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Core
-            config: stryker-config.json
-            output-dir: StrykerOutput/core
-            artifact-name: stryker-report-core
           - name: Abstractions
             config: stryker-abstractions-config.json
+            working-dir: tests/EricksonLopez.Mapper.Abstractions.Tests
             output-dir: StrykerOutput/abstractions
             artifact-name: stryker-report-abstractions
           - name: Analyzers
             config: stryker-analyzers-config.json
+            working-dir: tests/EricksonLopez.Mapper.Analyzers.Tests
             output-dir: StrykerOutput/analyzers
             artifact-name: stryker-report-analyzers
           - name: DomainPrimitives
             config: stryker-domainprimitives-config.json
+            working-dir: tests/EricksonLopez.Mapper.DomainPrimitives.Tests
             output-dir: StrykerOutput/domainprimitives
             artifact-name: stryker-report-domainprimitives
           - name: Generator
             config: stryker-generator-config.json
+            working-dir: tests/EricksonLopez.Mapper.Generator.Tests
             output-dir: StrykerOutput/generator
             artifact-name: stryker-report-generator
           - name: Mapster
             config: stryker-mapster-config.json
+            working-dir: tests/EricksonLopez.Mapper.Mapster.Tests
             output-dir: StrykerOutput/mapster
             artifact-name: stryker-report-mapster
           - name: Result
             config: stryker-result-config.json
+            working-dir: tests/EricksonLopez.Mapper.Result.Tests
             output-dir: StrykerOutput/result
             artifact-name: stryker-report-result
 
@@ -96,44 +96,53 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: |
+            10.0.x
 
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.snk
-          fi
+      - name: Restore tools
+        run: dotnet tool restore
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.Mapper.slnx
 
       - name: Build (Release)
+        env:
+          STRYKER_MUTATION_RUN: "true"
+          StrykerMutationRun: "true"
         run: dotnet build EricksonLopez.Mapper.slnx --no-restore --configuration Release
-
-      - name: Restore tools
-        run: dotnet tool restore
 
       - name: Run Stryker (${{ matrix.name }})
         id: stryker
+        env:
+          STRYKER_MUTATION_RUN: "true"
+          StrykerMutationRun: "true"
+          MATRIX_CONFIG: ${{ matrix.config }}
+          MATRIX_WORKING_DIR: ${{ matrix.working-dir }}
+          MATRIX_OUTPUT_DIR: ${{ matrix.output-dir }}
+          INPUT_LEVEL: ${{ inputs.mutation-level || 'Standard' }}
         run: |
           set +e
-          dotnet stryker \
-            --config-file ${{ matrix.config }} \
+          pushd "$GITHUB_WORKSPACE/$MATRIX_WORKING_DIR" > /dev/null
+          dotnet tool run dotnet-stryker \
+            --config-file "$GITHUB_WORKSPACE/$MATRIX_CONFIG" \
             --test-runner vstest \
-            --mutation-level ${{ inputs.mutation-level || 'Standard' }} \
-            --output ${{ matrix.output-dir }}
+            --mutation-level "$INPUT_LEVEL" \
+            --output "$GITHUB_WORKSPACE/$MATRIX_OUTPUT_DIR"
           STRYKER_EXIT_CODE=$?
-          echo "exit_code=$STRYKER_EXIT_CODE" >> $GITHUB_OUTPUT
+          popd > /dev/null
+          echo "exit_code=$STRYKER_EXIT_CODE" >> "$GITHUB_OUTPUT"
           echo "Stryker finished with exit code: $STRYKER_EXIT_CODE"
+          if [ "$STRYKER_EXIT_CODE" -ne 0 ] && [ "$STRYKER_EXIT_CODE" -ne 2 ]; then
+            echo "::error::Stryker execution failed fatally with exit code $STRYKER_EXIT_CODE"
+            exit "$STRYKER_EXIT_CODE"
+          fi
           exit 0
 
       - name: Upload Stryker report (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ matrix.artifact-name }}-${{ github.run_id }}
           path: ${{ matrix.output-dir }}/
@@ -147,11 +156,22 @@ jobs:
 
       - name: Upload summary JSON (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: stryker-summary-${{ matrix.name }}
           path: StrykerOutput/summary-${{ matrix.name }}.json
           retention-days: 30
+
+      - name: Enforce Stryker Gate (${{ matrix.name }})
+        if: always()
+        env:
+          PASSED_GATE: ${{ steps.report.outputs.passed_gate }}
+          STRYKER_EXIT: ${{ steps.stryker.outputs.exit_code }}
+        run: |
+          if [ "$PASSED_GATE" != "true" ]; then
+            echo "::error::Stryker mutation gate failed for ${{ matrix.name }} (exit=$STRYKER_EXIT)"
+            exit 1
+          fi
 
   # ─── Consolidated Gate Aggregation & Commit Status ───────────────────────────
   mutation-gate-summary:
@@ -169,7 +189,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download all summary artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           pattern: stryker-summary-*
           path: ./all-summaries
@@ -202,7 +222,7 @@ jobs:
 
             console.log(`Found ${summaryFiles.length} summary files in ${summariesDir}`);
 
-            const expectedPackages = ['Core', 'Abstractions', 'Analyzers', 'DomainPrimitives', 'Generator', 'Mapster', 'Result'];
+            const expectedPackages = ['Abstractions', 'Analyzers', 'DomainPrimitives', 'Generator', 'Mapster', 'Result'];
             const packages = [];
             let totalKilled = 0;
             let totalMutants = 0;
@@ -223,21 +243,36 @@ jobs:
               }
             }
 
-            const overallScore = totalMutants > 0 ? ((totalKilled / totalMutants) * 100).toFixed(2) : (packages.length > 0 ? "100.00" : "0.00");
+            if (totalMutants === 0) {
+              allPassed = false;
+            }
+            for (const reqPkg of expectedPackages) {
+              if (!packages.some(p => p.package === reqPkg)) {
+                console.error(`Missing required package summary: ${reqPkg}`);
+                allPassed = false;
+              }
+            }
+
+            const overallScore = totalMutants > 0 ? ((totalKilled / totalMutants) * 100).toFixed(2) : "0.00";
             const numScore = parseFloat(overallScore);
 
+            let statusText = 'FAILED';
             let statusLabel = '❌ FAILED';
             if (allPassed) {
               const allHigh = packages.every(p => (p.status || '').includes('HIGH'));
               const allLowOrHigh = packages.every(p => (p.status || '').includes('HIGH') || (p.status || '').includes('LOW'));
-              if (allHigh || numScore >= 100) {
+              if (allHigh) {
+                statusText = 'HIGH';
                 statusLabel = '✅ HIGH';
-              } else if (allLowOrHigh || numScore >= 98) {
+              } else if (allLowOrHigh) {
+                statusText = 'LOW';
                 statusLabel = '🟡 LOW';
               } else {
+                statusText = 'WARNING';
                 statusLabel = '🟠 WARNING';
               }
             } else {
+              statusText = 'FAILED';
               statusLabel = '❌ FAILED';
             }
 
@@ -260,7 +295,7 @@ jobs:
             md += `| Package | Score | Killed / Total | Break Threshold | Status |\n`;
             md += `|---------|-------|----------------|-----------------|--------|\n`;
             for (const p of packages) {
-              md += `| **${p.package}** | **${p.mutation_score !== undefined ? p.mutation_score : p.score}%** | ${p.mutants_killed || p.killed || 0}/${p.total_mutants || p.total || 0} | ≥${p.threshold_break || p.break || 95}% | ${p.status} |\n`;
+              md += `| **${p.package}** | **${p.mutation_score !== undefined ? p.mutation_score : p.score}%** | ${p.mutants_killed || p.killed || 0}/${p.total_mutants || p.total || 0} | ≥${p.threshold_break ?? p.break ?? 88}% | ${p.status} |\n`;
             }
             md += `| **OVERALL** | **${overallScore}%** | **${totalKilled}/${totalMutants}** | *Per-Package* | **${statusLabel}** |\n\n`;
             md += `**Gate Verdict**: ${allPassed ? '✅ PASSED' : '❌ FAILED'}\n`;
@@ -273,7 +308,7 @@ jobs:
             // Post GitHub Commit Status
             const state = allPassed ? 'success' : 'failure';
             const passedCount = packages.filter(p => p.passed_break || p.passed).length;
-            const description = `Score: ${overallScore}% (${passedCount}/${packages.length} packages passed) - ${statusLabel}`;
+            const description = `Score: ${overallScore}% (${passedCount}/${packages.length} packages passed) - ${statusText}`;
 
             console.log(`Publishing commit status for ${targetSha}: state=${state}, description="${description}"`);
 

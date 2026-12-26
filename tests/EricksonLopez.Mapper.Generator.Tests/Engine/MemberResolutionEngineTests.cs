@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AwesomeAssertions;
+using EricksonLopez.Mapper.Generator.Tests.Infrastructure;
 using FsCheck;
 using FsCheck.Xunit;
 using Microsoft.CodeAnalysis;
@@ -24,7 +25,7 @@ public class MemberResolutionEngineTests
         var compilation = CSharpCompilation.Create(
             "TestAsm",
             new[] { syntaxTree },
-            Basic.Reference.Assemblies.Net80.References.All,
+            GeneratorTestHelper.BclReferences,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var typeSymbol = compilation.GetTypeByMetadataName(typeName)!;
@@ -129,7 +130,7 @@ public class Mapper { public void Map() {} }
         var compilation = CSharpCompilation.Create(
             "TestAsm",
             new[] { syntaxTree },
-            Basic.Reference.Assemblies.Net80.References.All,
+            GeneratorTestHelper.BclReferences,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var typeSymbol = compilation.GetTypeByMetadataName("SourceWithFilePath")!;
@@ -155,7 +156,7 @@ public class SourceWithAmbiguity { public string nAme { get; set; } = """"; publ
         var compilation = CSharpCompilation.Create(
             "TestAsm",
             new[] { syntaxTree },
-            Basic.Reference.Assemblies.Net80.References.All,
+            GeneratorTestHelper.BclReferences,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var typeSymbol = compilation.GetTypeByMetadataName("SourceWithAmbiguity")!;
@@ -217,7 +218,7 @@ public class Mapper { public void Map() {} }
         var compilation = CSharpCompilation.Create(
             "TestAsm",
             new[] { syntaxTree },
-            Basic.Reference.Assemblies.Net80.References.All,
+            GeneratorTestHelper.BclReferences,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var mapperType = compilation.GetTypeByMetadataName("Mapper")!;
@@ -439,8 +440,8 @@ public class Mapper { public void Map() {} }
 
         resolution.Should().NotBeNull();
         resolution!.LeafPropertyName.Should().Be("City");
-        resolution.FormattedPath.Should().Be("Customer?.Address?.City");
-        resolution.IsPathNullable.Should().BeTrue();
+        resolution.FormattedPath.Should().Be("Customer.Address.City");
+        resolution.IsPathNullable.Should().BeFalse();
         resolution.LeafType.Name.Should().Be("String");
         diagnostics.Should().BeEmpty();
     }

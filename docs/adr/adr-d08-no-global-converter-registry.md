@@ -1,13 +1,12 @@
 # ADR-D08: Global Converter Registry Rejected
 
 ## Status
-Rejected
+Rejected (Permanent Non-Goal)
 
 ## Date
-2026-08-13
+2026-08-13 (Updated: v3.0.0)
 
-**Status**: Accepted  
-**Date**: 2026-08-13
+See [ADR-000](adr-000-non-goals-and-rejections.md) for the master non-goals index.
 
 ## Decision
 

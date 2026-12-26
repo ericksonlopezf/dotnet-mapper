@@ -8,9 +8,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: repo-compliance-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+permissions:
+  contents: read
 
 jobs:
   compliance-audit:
@@ -23,16 +30,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: |
-            8.0.x
-            9.0.x
             10.0.x
 
       - name: Run Architecture & Rules Compliance Script
         shell: pwsh
-        run: ./scripts/verify-compliance.ps1
+        run: ./scripts/verify-compliance.ps1 -RootDirectory .
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.Mapper.slnx

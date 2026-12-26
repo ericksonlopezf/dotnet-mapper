@@ -87,10 +87,11 @@ public partial class TemporalMapper
 ";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
+        diagnostics.Should().Contain(d => d.Id == "ELM030" && d.Severity == DiagnosticSeverity.Warning);
         output.Should().Contain("DtToDateOnly = global::System.DateOnly.FromDateTime(source.Dt1)");
         output.Should().Contain("DateOnlyToDt = (source.Do1).ToDateTime(global::System.TimeOnly.MinValue)");
-        output.Should().Contain("DtToDto = new global::System.DateTimeOffset(source.Dt2)");
-        output.Should().Contain("DtoToDt = (source.Dto1).DateTime");
+        output.Should().Contain("DtToDto = (source.Dt2) switch { var _dt1 => _dt1.Kind == global::System.DateTimeKind.Unspecified ? new global::System.DateTimeOffset(_dt1, global::System.TimeSpan.Zero) : _dt1.Kind == global::System.DateTimeKind.Utc ? new global::System.DateTimeOffset(_dt1) : new global::System.DateTimeOffset(_dt1.ToUniversalTime()) }");
+        output.Should().Contain("DtoToDt = (source.Dto1).UtcDateTime");
         output.Should().Contain("DateOnlyToDto = new global::System.DateTimeOffset((source.Do2).ToDateTime(global::System.TimeOnly.MinValue, global::System.DateTimeKind.Utc))");
         output.Should().Contain("DtoToDateOnly = global::System.DateOnly.FromDateTime((source.Dto2).DateTime)");
     }
@@ -267,7 +268,7 @@ public partial class EnumStringMapper
 ";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("StatusVal = source.StatusVal.ToString()");
+        output.Should().Contain("StatusVal = (source.StatusVal) switch { global::TestNamespace.Status.Active => nameof(global::TestNamespace.Status.Active), global::TestNamespace.Status.Inactive => nameof(global::TestNamespace.Status.Inactive), var _e1 => _e1.ToString() }");
     }
 
     [Fact]
@@ -496,7 +497,8 @@ public partial class NonStrictEnumMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         diagnostics.Should().Contain(d => d.Id == "ELM014" && d.Severity == DiagnosticSeverity.Warning);
-        output.Should().Contain("Role = (global::TestNamespace.DestRoles)(source.Role)");
+        output.Should().Contain("(source.Role) switch");
+        output.Should().Contain("throw new global::System.ArgumentOutOfRangeException");
     }
 
 
@@ -522,7 +524,7 @@ public partial class StringToEnumMapper
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         var warning = diagnostics.Should().ContainSingle(d => d.Id == "ELM016").Subject;
         warning.Severity.Should().Be(DiagnosticSeverity.Warning);
-        output.Should().Contain("Priority = global::System.Enum.Parse<global::TestNamespace.Priority>(source.Priority)");
+        output.Should().Contain("Priority = (global::System.Enum.Parse<global::TestNamespace.Priority>(source.Priority, false) switch { var _ev1 => global::System.Enum.IsDefined<global::TestNamespace.Priority>(_ev1) ? _ev1 : throw new global::System.ArgumentOutOfRangeException(null, _ev1, null) })");
     }
 
     [Fact]

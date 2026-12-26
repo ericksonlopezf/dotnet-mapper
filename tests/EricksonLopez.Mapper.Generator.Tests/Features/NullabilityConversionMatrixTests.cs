@@ -60,7 +60,7 @@ public partial class PrimitiveMapper
 }";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorWithValidation(source);
         diagnostics.Should().BeEmpty();
-        output.Should().Contain("Value = (source.Value ?? 0)");
+        output.Should().Contain("Value = (source.Value ?? (0))");
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public partial class EnumMapper
 }";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorWithValidation(source);
         diagnostics.Should().BeEmpty();
-        output.Should().Contain("Status = (source.Status ?? Status.Inactive)");
+        output.Should().Contain("Status = (source.Status ?? (Status.Inactive))");
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public partial class GuidMapper
 }";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorWithValidation(source);
         diagnostics.Should().BeEmpty();
-        output.Should().Contain("Id = (source.Id ?? global::System.Guid.Empty)");
+        output.Should().Contain("Id = (source.Id ?? (global::System.Guid.Empty))");
     }
 
     [Fact]
@@ -226,12 +226,12 @@ public class Target { public DateOnly CreatedAt { get; set; } }
 [Mapper]
 public partial class DateMapper
 {
-    [MapNullFallback(nameof(Target.CreatedAt), ""global::System.DateTime.UnixEpoch"")]
+    [MapNullFallback(nameof(Target.CreatedAt), ""global::System.DateOnly.MinValue"")]
     public partial Target Map(Source source);
 }";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorWithValidation(source);
         diagnostics.Should().BeEmpty();
-        output.Should().Contain("CreatedAt = global::System.DateOnly.FromDateTime((source.CreatedAt ?? global::System.DateTime.UnixEpoch))");
+        output.Should().Contain("CreatedAt = (source.CreatedAt) is { } _v1 ? (global::System.DateOnly.FromDateTime(_v1)) : (global::System.DateOnly.MinValue)");
     }
 
     [Fact]
@@ -249,8 +249,9 @@ public partial class TimestampMapper
     public partial Target Map(Source source);
 }";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorWithValidation(source);
-        diagnostics.Should().BeEmpty();
-        output.Should().Contain("Timestamp = ((source.Timestamp ?? global::System.DateTime.UtcNow)).DateTime");
+        diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
+        diagnostics.Should().Contain(d => d.Id == "ELM030" && d.Severity == DiagnosticSeverity.Warning);
+        output.Should().Contain("Timestamp = (source.Timestamp) is { } _v1 ? ((_v1).UtcDateTime) : (global::System.DateTime.UtcNow)");
     }
 
     #endregion
@@ -262,6 +263,7 @@ public partial class TimestampMapper
     {
         string source = @"
 
+[ValueObject]
 public readonly record struct UserId(Guid Value);
 
 public class Source { public Guid Id { get; set; } }
@@ -322,7 +324,7 @@ public partial class DictMapper
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorWithValidation(source);
         diagnostics.Should().BeEmpty();
         output.Should().Contain("if (source.Scores != null)");
-        output.Should().Contain("new global::System.Collections.Generic.Dictionary<string, int>(source.Scores.Count)");
+        output.Should().Contain("new global::System.Collections.Generic.Dictionary<string, int>(source.Scores.Count, source.Scores.Comparer)");
     }
 
     #endregion
@@ -407,7 +409,8 @@ public partial class DictMapper
 ";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorWithValidation(source);
         diagnostics.Should().BeEmpty();
-        output.Should().Contain("Data = source.Data");
+        output.Should().Contain("new global::System.Collections.Generic.Dictionary<string, int?>(source.Data.Count, source.Data.Comparer)");
+        output.Should().Contain("Data = _dict1");
     }
 
     [Fact]

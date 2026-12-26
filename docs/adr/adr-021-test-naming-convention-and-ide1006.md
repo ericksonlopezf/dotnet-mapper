@@ -7,9 +7,9 @@ Accepted
 2026-09-04
 
 ## Context
-In enterprise-grade .NET software engineering and Continuous Integration / Continuous Deployment (CI/CD) environments, automated test suites serve two foundational, interdependent objectives:
+In production .NET software engineering and Continuous Integration / Continuous Deployment (CI/CD) environments, automated test suites serve two foundational, interdependent objectives:
 
-1. **Regression Safety Net**: Verifying functional correctness, invariant enforcement, and preventing behavioral regressions across runtime versions (.NET 8, .NET 9, .NET 10) and compilation targets.
+1. **Regression Safety Net**: Verifying functional correctness, invariant enforcement, and preventing behavioral regressions across the `.NET 10 LTS` (`net10.0`) runtime, Native AOT binaries, and Roslyn `netstandard2.0` compilation targets.
 2. **Living Executable Specification**: Serving as unambiguous, living documentation of domain requirements, compiler contracts, AST transformation rules, edge cases, and diagnostic behaviors that are immediately readable by engineers without inspecting the test implementation details.
 
 ### The Problem with Strict PascalCase in Test Explorers and CI Logs

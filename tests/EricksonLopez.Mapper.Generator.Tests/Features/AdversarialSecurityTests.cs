@@ -8,10 +8,6 @@ using Xunit;
 
 namespace EricksonLopez.Mapper.Generator.Tests.Features;
 
-/// <summary>
-/// Adversarial security, recursion detection, nullability preservation, and compilation tests.
-/// Includes RED→GREEN→REGRESSION tests for bugs discovered during the comprehensive audit.
-/// </summary>
 public class AdversarialSecurityTests
 {
     [Fact]
@@ -93,8 +89,8 @@ public partial class ArrayNullMapper
 
         var diSource = DependencyInjectionEmitter.GenerateDISource(System.Collections.Immutable.ImmutableArray.Create(mapper), true);
         diSource.Should().NotBeNull();
-        diSource.Should().NotContain("AddSingleton<.");
-        diSource.Should().Contain("AddSingleton<GlobalRootMapper>();");
+        diSource.Should().NotContain("TryAddSingleton<.");
+        diSource.Should().Contain("TryAddSingleton<global::GlobalRootMapper>();");
     }
 
     [Fact]
@@ -194,12 +190,6 @@ public partial class DupMapper
             "is ambiguous and must produce a diagnostic rather than silently using the last declaration");
     }
 
-    /// <summary>
-    /// DIAG-007 / FIX-A — RED→GREEN regression: [MapFactory("NonExistentMethod")] was silently
-    /// ignored (falling through to constructor resolution). After ELM017, it emits a compile-time Error.
-    /// RED: no diagnostic emitted, generator silently used default constructor.
-    /// GREEN: ELM017 is emitted with severity Error.
-    /// </summary>
     [Fact]
     public void MapFactory_WhenMethodDoesNotExistOnTarget_ShouldEmitELM017()
     {
@@ -227,12 +217,6 @@ public partial class FactoryMapper
             "on Dest, and the generator must emit ELM017 (Error) instead of silently falling through");
     }
 
-    /// <summary>
-    /// SEM-001 / FIX-B — RED→GREEN regression: uint → ulong is a valid C# implicit widening
-    /// conversion but was missing from the IsWideningNumeric table, causing ELM003 false positive.
-    /// RED: ELM003 (unsupported conversion) or ELM015 (narrowing warning) was emitted.
-    /// GREEN: No error diagnostics; DirectAssignment strategy is selected.
-    /// </summary>
     [Fact]
     public void WideningConversion_UIntToULong_ShouldNotEmitAnyDiagnostic()
     {
@@ -256,9 +240,6 @@ public partial class WideningMapper
             "because uint → ulong is not a narrowing conversion and must not emit ELM015");
     }
 
-    /// <summary>
-    /// SEM-001 / FIX-B2 — RED→GREEN regression: byte → uint was also missing from the widening table.
-    /// </summary>
     [Fact]
     public void WideningConversion_ByteToUInt_ShouldNotEmitAnyDiagnostic()
     {
@@ -280,18 +261,10 @@ public partial class WideningMapper2
             "because byte → uint is a safe widening (implicit) conversion in C# and must not emit any error");
     }
 
-    /// <summary>
-    /// SEC-008 / FIX-E — RED→GREEN regression: a generic type with a single public property
-    /// (e.g. Result&lt;T&gt;) was incorrectly matched by the ValueObject heuristic, causing
-    /// Unsupported conversion instead of trying structural mapping.
-    /// RED: ValueObjectMapping was selected incorrectly.
-    /// GREEN: The generic type guard prevents the heuristic from firing; structural mapping is attempted.
-    /// </summary>
     [Fact]
-    public void GenericTypeWithSingleProperty_ShouldNotBeMatchedByValueObjectHeuristic()
+    public void ValueObjectHeuristic_WhenGenericTypeHasSingleProperty_ShouldNotMatch()
     {
-        // A generic wrapper type with a single Value property resembles a ValueObject.
-        // The heuristic must NOT fire because it is a generic type (IsGenericType == true).
+        // Generic types must not match the ValueObject heuristic even with a single Value property.
         string source = @"
 using EricksonLopez.Mapper;
 
@@ -311,9 +284,7 @@ public partial class GenericMapper
 ";
         var (diagnostics, output) = GeneratorTestHelper.RunGeneratorSimple(source);
 
-        // This mapper does a simple Source→Dest mapping which has nothing to do with ResultWrapper.
-        // Before FIX-E, the generator could incorrectly enter the ValueObject branch for Source/Dest
-        // if they had a similar structure. The mapper itself must compile without errors.
+        // Structural Source->Dest mapping must compile even when unrelated single-property generic types exist in scope.
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty(
             "because a simple Source→Dest structural mapping must succeed regardless of whether " +
             "generic types with single properties exist in scope");

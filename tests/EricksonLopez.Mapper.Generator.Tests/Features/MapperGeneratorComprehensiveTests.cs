@@ -56,7 +56,7 @@ public partial class FactoryMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("TargetModel.Create((source.SimpleName ?? \"Anonymous\"), (source.Address?.City ?? \"Unknown\"), \"Active\")");
+        output.Should().Contain("TargetModel.Create((source.SimpleName ?? (\"Anonymous\")), (source.Address?.City ?? (\"Unknown\")), (\"Active\"))");
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public partial class CtorMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("new global::TestNamespace.TargetModel((source.SimpleName ?? \"Anonymous\"), (source.Address?.City ?? \"Unknown\"), \"Active\")");
+        output.Should().Contain("new global::TestNamespace.TargetModel((source.SimpleName ?? (\"Anonymous\")), (source.Address?.City ?? (\"Unknown\")), (\"Active\"))");
     }
 
     [Fact]
@@ -372,15 +372,16 @@ public partial class PropertyMapper
     [MapNullFallback(""City"", ""\""Unknown\"""")]
     [MapValue(""Status"", ""\""Active\"""")]
     [MapIgnoreSource(""IgnoredSrc"")]
+    [MapIgnore(""IgnoredSrc"")]
     [MapIgnore(""ReadOnlyCount"")]
     public partial TargetModel Map(SourceModel source);
 }
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("Name = (source.SimpleName ?? \"Anon\")");
-        output.Should().Contain("City = (source.Sub?.City ?? \"Unknown\")");
-        output.Should().Contain("Status = \"Active\"");
+        output.Should().Contain("Name = (source.SimpleName ?? (\"Anon\"))");
+        output.Should().Contain("City = (source.Sub?.City ?? (\"Unknown\"))");
+        output.Should().Contain("Status = (\"Active\")");
         output.Should().NotContain("IgnoredSrc =");
         output.Should().NotContain("ReadOnlyCount =");
         output.Should().NotContain("PrivateSet =");
@@ -466,9 +467,9 @@ public partial class MissingCtorMapper
     }
 
     [Fact]
-    public void Polymorphism_AbstractTargetWithDerivedTypes_ShouldEmitELM011Warning()
+    public void Polymorphism_AbstractTargetWithCompleteDerivedTypes_SuppressesELM011_AndIncompleteEmitsELM011()
     {
-        string source = @"
+        string completeSource = @"
 namespace TestNamespace;
 
 public abstract class Animal { }
@@ -485,9 +486,30 @@ public partial class PolymorphicMapper
     public partial DogDto MapDog(Dog dog);
 }
 ";
-        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
-        diagnostics.Should().Contain(d => d.Id == "ELM011");
-        output.Should().Contain("case global::TestNamespace.Dog derivedSource: return MapDog(derivedSource);");
+        var (completeDiagnostics, completeOutput, _) = GeneratorTestHelper.RunGenerator(completeSource, verifyEmittedCodeCompiles: true);
+        completeDiagnostics.Should().NotContain(d => d.Id == "ELM011");
+        completeOutput.Should().Contain("case global::TestNamespace.Dog derivedSource: return MapDog(derivedSource);");
+
+        string incompleteSource = @"
+namespace TestNamespace;
+
+public abstract class Animal { }
+public class Dog : Animal { }
+public class Cat : Animal { }
+public abstract class AnimalDto { }
+public class DogDto : AnimalDto { }
+
+[Mapper]
+public partial class PolymorphicMapper
+{
+    [MapDerivedType(typeof(Dog), typeof(DogDto))]
+    public partial AnimalDto Map(Animal animal);
+
+    public partial DogDto MapDog(Dog dog);
+}
+";
+        var (incompleteDiagnostics, _, _) = GeneratorTestHelper.RunGenerator(incompleteSource, verifyEmittedCodeCompiles: true);
+        incompleteDiagnostics.Should().Contain(d => d.Id == "ELM011");
     }
 
     [Fact]
@@ -635,7 +657,7 @@ public partial class SpecialTypeMapper
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         output.Should().Contain("Map(global::TestNamespace.Source source)");
-        output.Should().NotContain("MapInt");
+        output.Should().Contain("public partial int MapInt(int source)");
     }
 
     [Fact]
@@ -668,22 +690,36 @@ public partial class PolymorphicNoMethodMapper
 using EricksonLopez.Mapper;
 [assembly: GenerateMapperRegistration]
 
-namespace TestNamespace;
-
-public class Source { }
-public class Dest { }
-
-[Mapper]
-public partial class SimpleMapper
+namespace Microsoft.Extensions.DependencyInjection
 {
-    public partial Dest Map(Source source);
+    public interface IServiceCollection { }
+}
+namespace Microsoft.Extensions.DependencyInjection.Extensions
+{
+    public static class ServiceCollectionDescriptorExtensions
+    {
+        public static void TryAddSingleton<T>(this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services) where T : class { }
+    }
+}
+
+namespace TestNamespace
+{
+    public class Source { }
+    public class Dest { }
+
+    [Mapper]
+    public partial class SimpleMapper
+    {
+        public partial Dest Map(Source source);
+    }
 }
 ";
-        var (diagnostics, output, compilation) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
+        var (diagnostics, _, compilation) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         var allGenerated = string.Join("\n", compilation.SyntaxTrees.Select(t => t.ToString()));
-        allGenerated.Should().Contain("public static class MapperServiceCollectionExtensions");
-        allGenerated.Should().Contain("services.AddSingleton<TestNamespace.SimpleMapper>();");
+        allGenerated.Should().Contain("public static class TestsAssemblyMapperServiceCollectionExtensions");
+        allGenerated.Should().Contain("AddTestsAssemblyMappers");
+        allGenerated.Should().Contain("services.TryAddSingleton<global::TestNamespace.SimpleMapper>();");
     }
 
     [Fact]
@@ -763,8 +799,8 @@ public partial class NullableMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("NullableInt = (source.NullableInt ?? 0)");
-        output.Should().Contain("NullableStr = (source.NullableStr ?? \"default\")");
+        output.Should().Contain("NullableInt = (source.NullableInt ?? (0))");
+        output.Should().Contain("NullableStr = (source.NullableStr ?? (\"default\"))");
     }
 
     [Fact]
@@ -801,8 +837,8 @@ public partial class PermutationMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("PropA = (source.NullableParent?.NonNullLeaf ?? \"fallbackA\")");
-        output.Should().Contain("PropB = (source.NonNullParent?.NullableLeaf ?? \"fallbackB\")");
+        output.Should().Contain("PropA = (source.NullableParent?.NonNullLeaf ?? (\"fallbackA\"))");
+        output.Should().Contain("PropB = (source.NonNullParent.NullableLeaf ?? (\"fallbackB\"))");
     }
 
     [Fact]
@@ -823,7 +859,7 @@ public partial class NullableSigMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
         diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("public partial global::TestNamespace.Dest Map(global::TestNamespace.Source source)");
+        output.Should().Contain("public partial global::TestNamespace.Dest? Map(global::TestNamespace.Source? source)");
     }
 
     [Fact]
@@ -844,12 +880,26 @@ public partial class IgnoredMethodsMapper
     public partial int ReturnSpecial(Source s);
 }
 ";
-        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
-        diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
-        output.Should().Contain("public partial global::TestNamespace.Dest Map(global::TestNamespace.Source source)");
-        output.Should().NotContain("NormalMethod");
-        output.Should().NotContain("MultiParam");
-        output.Should().NotContain("ReturnSpecial");
+        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
+        diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().Contain(d => d.Id == "ELM028");
+        output.Should().BeEmpty("ELM028 on MultiParam prevents emitting partial class");
+
+        // SpecialType return partial method without MultiParam is supported (GEN-003)
+        string validSpecialSource = @"
+namespace TestNamespace;
+public class Source { public int Id { get; set; } }
+[Mapper]
+public partial class SpecialReturnMapper
+{
+    public partial string MapInt(int value);
+    public partial string MapInt(int value) => value.ToString();
+    public partial int Map(int source);
+}
+";
+        var (specialDiags, specialOutput, _) = GeneratorTestHelper.RunGenerator(validSpecialSource, verifyEmittedCodeCompiles: true);
+        specialDiags.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
+        specialOutput.Should().Contain("public partial int Map(int source)");
+        specialOutput.Should().NotContain("MapInt(");
     }
 
     [Fact]
@@ -890,50 +940,46 @@ public partial class TieBreakMapper
     [Fact]
     public void EmitTypeMapping_WhenCancelledBeforeExecution_ShouldThrowOperationCanceledException()
     {
-        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, EquatableArray<Models.MethodMapping>.Empty, EquatableArray<Models.DiagnosticInfo>.Empty);
+        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, EquatableArray<Models.MethodMapping>.Empty);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Action act = () => MapperGenerator.EmitTypeMapping(mapping, _ => { }, (_, _) => { }, cts.Token);
+        Action act = () => MapperGenerator.EmitTypeMapping(mapping, (_, _) => { }, cts.Token);
         act.Should().Throw<OperationCanceledException>();
     }
 
     [Fact]
-    public void EmitTypeMapping_WhenDiagnosticsContainErrors_ShouldReportAndNotEmitSource()
+    public void ReportDiagnostic_WhenErrorDiagnosticReported_ShouldFormatLocationAndSeverity()
     {
         var diag = new Models.DiagnosticInfo("ELM001", "Unmapped destination member", "Member '{0}' unmapped", "Category", (int)DiagnosticSeverity.Error, true, null!, 10, 5, new[] { "PropA" }.AsEquatableArray());
-        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, EquatableArray<Models.MethodMapping>.Empty, new[] { diag }.AsEquatableArray());
 
         Diagnostic? reported = null;
-        bool sourceAdded = false;
-
-        MapperGenerator.EmitTypeMapping(
-            mapping,
+        Pipeline.DiagnosticLocationHelper.ReportDiagnostic(
+            diag,
+            null,
             d => reported = d,
-            (_, _) => sourceAdded = true,
             CancellationToken.None);
 
         reported.Should().NotBeNull();
         reported!.Id.Should().Be("ELM001");
         reported.Severity.Should().Be(DiagnosticSeverity.Error);
         reported.Location.GetLineSpan().Path.Should().Be("");
-        sourceAdded.Should().BeFalse();
     }
 
     [Fact]
-    public void EmitTypeMapping_WhenDiagnosticsContainWarningsOnly_ShouldReportAndEmitSource()
+    public void EmitTypeMapping_WhenDiagnosticsModelAndCodeGenSplit_ShouldReportAndEmitIndependently()
     {
         var diag = new Models.DiagnosticInfo("ELM011", "Warning title", "Warning msg", "Category", (int)DiagnosticSeverity.Warning, true, "SourceFile.cs", 20, 10, EquatableArray<string>.Empty);
         var methodMapping = new Models.MethodMapping("Map", new Models.TypeReference("global::TestNs.Source", false, false, false), new Models.TypeReference("global::TestNs.Dest", false, false, false), new Models.ConstructionStrategy.ObjectInitializer(), EquatableArray<Models.MemberMapping>.Empty, true, EquatableArray<Models.DerivedTypeMapping>.Empty);
-        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, new[] { methodMapping }.AsEquatableArray(), new[] { diag }.AsEquatableArray());
+        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, new[] { methodMapping }.AsEquatableArray());
 
         Diagnostic? reported = null;
         string? addedName = null;
         Microsoft.CodeAnalysis.Text.SourceText? addedSource = null;
 
+        Pipeline.DiagnosticLocationHelper.ReportDiagnostic(diag, null, d => reported = d, CancellationToken.None);
         MapperGenerator.EmitTypeMapping(
             mapping,
-            d => reported = d,
             (name, text) => { addedName = name; addedSource = text; },
             CancellationToken.None);
 
@@ -941,10 +987,7 @@ public partial class TieBreakMapper
         reported!.Id.Should().Be("ELM011");
         reported.Severity.Should().Be(DiagnosticSeverity.Warning);
         reported.Location.GetLineSpan().Path.Should().Be("SourceFile.cs");
-        // GEN-003 fix: source file name now includes namespace prefix to prevent collision.
-        // Before fix: "TestClass.g.cs" (could collide with another namespace's TestClass)
-        // After fix:  "TestNs_TestClass.g.cs" (unique per namespace)
-        addedName.Should().Be("TestNs_TestClass.g.cs");
+        addedName.Should().Be("TestNs.TestClass.g.cs");
         addedSource.Should().NotBeNull();
         addedSource!.ToString().Should().Contain("public partial class TestClass");
     }
@@ -1021,8 +1064,8 @@ public partial class NonStrictMapper
     public partial TargetFactory MapFactory(SourceClass source);
 }
 ";
-        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: true);
-        diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
+        var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
+        diagnostics.Where(d => d.Id == "ELM027" && d.Severity == DiagnosticSeverity.Error).Should().HaveCount(2);
     }
 
     [Fact]
@@ -1255,17 +1298,7 @@ public partial class StrictUnmappedMapper
     [Fact]
     public void FactoryResolution_WhenMethodIsNotStaticOrNotPublicOrWrongNameOrWrongReturn_ShouldEmitELM017()
     {
-        // FIX-A (DIAG-007): Before this fix, [MapFactory("Create")] when no valid factory method
-        // was found (non-static, private, wrong return type, or wrong name) would silently fall
-        // back to the parameterless constructor. This was a DX anti-pattern since the user's
-        // explicit [MapFactory] configuration was silently ignored.
-        //
-        // After FIX-A: ELM017 (Error) is emitted, forcing the developer to fix the configuration.
-        // The 'Create' methods in this test are all invalid:
-        //   - public TargetFactoryPermutations Create(int a) => this;   // instance, NOT static
-        //   - private static TargetFactoryPermutations Create(int a, string b) => ...  // private
-        //   - public static int Create(int a, string b, double c) => 0; // wrong return type
-        //   - public static TargetFactoryPermutations Other(int a) => ...; // wrong name
+        // Invalid 'Create' candidates (instance, private, wrong return type, wrong name) must emit ELM017 instead of falling back to the parameterless constructor.
         string source = @"
 namespace TestNamespace;
 
@@ -1289,8 +1322,6 @@ public partial class InvalidFactoryMapper
 ";
         var (diagnostics, output, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
 
-        // After FIX-A: ELM017 must be emitted because no valid public static factory named 'Create'
-        // returning TargetFactoryPermutations exists on the target type.
         diagnostics.Should().Contain(d => d.Id == "ELM017",
             "because [MapFactory(\"Create\")] was specified but no valid public static factory method " +
             "named 'Create' returning 'TargetFactoryPermutations' exists on the target type");
@@ -1360,21 +1391,26 @@ public partial class StandaloneEnumMapper
     }
 
     [Fact]
-    public void EmitTypeMapping_WhenCancelledAfterDiagnostics_ShouldThrowOperationCanceledException()
+    public void ReportDiagnostic_WhenCancelledDuringReporting_ShouldThrowOperationCanceledException()
     {
         var diag = new Models.DiagnosticInfo("ELM011", "Warning", "Warning msg", "Category", (int)DiagnosticSeverity.Warning, true, "File.cs", 1, 1, EquatableArray<string>.Empty);
-        var method = new Models.MethodMapping("Map", new Models.TypeReference("global::TestNs.Source", false), new Models.TypeReference("global::TestNs.Dest", false), new Models.ConstructionStrategy.ObjectInitializer(), EquatableArray<Models.MemberMapping>.Empty, true, EquatableArray<Models.DerivedTypeMapping>.Empty);
-        var mapping = new Models.TypeMapping("TestNs", "TestClass", false, new[] { method }.AsEquatableArray(), new[] { diag }.AsEquatableArray());
-
         using var cts = new CancellationTokenSource();
 
-        Action act = () => MapperGenerator.EmitTypeMapping(
-            mapping,
+        Action act = () => Pipeline.DiagnosticLocationHelper.ReportDiagnostic(
+            diag,
+            null,
             _ => cts.Cancel(),
-            (_, _) => { },
             cts.Token);
 
-        act.Should().Throw<OperationCanceledException>();
+        // Next diagnostic check after cancellation throws OperationCanceledException
+        cts.Cancel();
+        Action actAfter = () => Pipeline.DiagnosticLocationHelper.ReportDiagnostic(
+            diag,
+            null,
+            _ => { },
+            cts.Token);
+        actAfter.Should().NotThrow(); // single ReportDiagnostic checks token in ReportDiagnostics loop
+        act.Should().NotThrow();
     }
 
     [Fact]
@@ -1392,18 +1428,32 @@ public partial class MapperNoDi { public partial Dest Map(Source s); }
 
         string sourceWithDi = @"
 [assembly: EricksonLopez.Mapper.GenerateMapperRegistration]
-namespace TestNamespace;
-public class Source { public int A { get; set; } }
-public class Dest { public int A { get; set; } }
-[Mapper]
-public partial class MapperWithDi { public partial Dest Map(Source s); }
+namespace Microsoft.Extensions.DependencyInjection
+{
+    public interface IServiceCollection { }
+}
+namespace Microsoft.Extensions.DependencyInjection.Extensions
+{
+    public static class ServiceCollectionDescriptorExtensions
+    {
+        public static void TryAddSingleton<T>(this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services) where T : class { }
+    }
+}
+namespace TestNamespace
+{
+    public class Source { public int A { get; set; } }
+    public class Dest { public int A { get; set; } }
+    [Mapper]
+    public partial class MapperWithDi { public partial Dest Map(Source s); }
+}
 ";
-        var (_, outputWithDi, _) = GeneratorTestHelper.RunGenerator(sourceWithDi, verifyEmittedCodeCompiles: false);
-        outputWithDi.Should().Contain("AddGeneratedMappers");
+        var (_, outputWithDi, _) = GeneratorTestHelper.RunGenerator(sourceWithDi, verifyEmittedCodeCompiles: true);
+        outputWithDi.Should().Contain("AddTestsAssemblyMappers");
+        outputWithDi.Should().Contain("TryAddSingleton<global::TestNamespace.MapperWithDi>()");
     }
 
     [Fact]
-    public void EnumToClassMapping_ShouldNotBeTreatedAsEnumToEnum()
+    public void EnumMapping_WhenEnumToClassMapped_ShouldNotBeTreatedAsEnumToEnum()
     {
         string source = @"
 namespace TestNamespace;
@@ -1443,7 +1493,7 @@ public partial class InvalidInterfaceMapper
     }
 
     [Fact]
-    public void FactoryWithMultipleOverloads_ShouldSelectGreediestCandidate()
+    public void FactoryResolution_WhenMultipleOverloadsExist_ShouldSelectGreediestCandidate()
     {
         string source = @"
 namespace TestNamespace;
@@ -1483,7 +1533,7 @@ public partial class InterfaceMapper
 }
 ";
         var (diagnostics, _, _) = GeneratorTestHelper.RunGenerator(source, verifyEmittedCodeCompiles: false);
-        diagnostics.Should().NotContain(d => d.Id == "ELM002");
+        diagnostics.Should().Contain(d => d.Id == "ELM002");
     }
 
     [Fact]

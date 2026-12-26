@@ -166,7 +166,6 @@ internal sealed class TypeMappingBuilder
     private string _className;
     private bool _isStatic;
     private readonly List<MethodMapping> _methods = new();
-    private readonly List<DiagnosticInfo> _diagnostics = new();
 
     public TypeMappingBuilder(string className = "MyMapper")
     {
@@ -185,16 +184,13 @@ internal sealed class TypeMappingBuilder
         return this;
     }
 
-    public TypeMappingBuilder AddDiagnostic(DiagnosticInfo diagnostic) { _diagnostics.Add(diagnostic); return this; }
-
     public TypeMapping Build()
     {
         return new TypeMapping(
             _namespace,
             _className,
             _isStatic,
-            _methods.AsEquatableArray(),
-            _diagnostics.AsEquatableArray());
+            _methods.AsEquatableArray());
     }
 
     public static implicit operator TypeMapping(TypeMappingBuilder builder) => builder.Build();

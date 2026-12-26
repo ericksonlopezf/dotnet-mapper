@@ -19,17 +19,19 @@ name: NativeAOT Smoke Test
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
-  # Called from ci.yml for every push/PR — blocking gate
   workflow_call:
-    secrets:
-      SNK_KEY:
-        description: "Base64-encoded Strong Name key (.snk) for assembly signing"
-        required: false
   workflow_dispatch:
+
+concurrency:
+  group: aot-smoke-test-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+permissions:
+  contents: read
 
 jobs:
   aot-smoke-test:
@@ -44,17 +46,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: "8.0.x"
-
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.Mapper.snk
-          fi
+          dotnet-version: |
+            10.0.x
 
       - name: Install NativeAOT prerequisites (clang, lld, zlib)
         run: |
@@ -72,16 +67,20 @@ jobs:
       # from the ILC trimmer is treated as a hard build error — not just a hint.
       # This is the primary validation gate for NativeAOT compatibility.
       - name: Publish AotSmokeTest (NativeAOT)
-        run: >
-          dotnet publish
-          tests/EricksonLopez.Mapper.AotSmokeTest/EricksonLopez.Mapper.AotSmokeTest.csproj
-          -f net8.0
-          --configuration Release
-          --runtime linux-x64
-          --self-contained
-          -p:TreatWarningsAsErrors=true
-          -p:WarningLevel=5
-          --output ./aot-output
+        run: |
+          for tfm in net10.0; do
+            echo "=== Publishing AotSmokeTest ($tfm) ==="
+            dotnet publish \
+              tests/EricksonLopez.Mapper.AotSmokeTest/EricksonLopez.Mapper.AotSmokeTest.csproj \
+              -f "$tfm" \
+              --configuration Release \
+              --runtime linux-x64 \
+              --self-contained \
+              -p:TreatWarningsAsErrors=true \
+              -p:TrimmerSingleWarn=false \
+              -p:WarningLevel=5 \
+              --output "./aot-output/$tfm"
+          done
         env:
           DOTNET_EnableAotCompilationWarningsAsErrors: true
 
@@ -90,14 +89,17 @@ jobs:
       # smoke-test assertions. A non-zero exit code from the binary fails this step.
       - name: Run NativeAOT binary
         run: |
-          chmod +x ./aot-output/EricksonLopez.Mapper.AotSmokeTest
-          ./aot-output/EricksonLopez.Mapper.AotSmokeTest
-          echo "Exit code: $?"
+          for tfm in net10.0; do
+            echo "=== Running AotSmokeTest ($tfm) ==="
+            chmod +x "./aot-output/$tfm/EricksonLopez.Mapper.AotSmokeTest"
+            "./aot-output/$tfm/EricksonLopez.Mapper.AotSmokeTest"
+            echo "$tfm exit code: $?"
+          done
 
       # ─── Upload binary for debugging if needed ────────────────────────────
       - name: Upload AOT artifacts (on failure)
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: aot-output-${{ github.run_id }}
           path: ./aot-output/

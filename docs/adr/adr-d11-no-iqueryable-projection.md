@@ -1,13 +1,10 @@
 # ADR-D11: IQueryable Projection Rejected
 
 ## Status
-Rejected
+Rejected (Permanent Non-Goal)
 
 ## Date
-2026-08-13
-
-**Status**: Accepted  
-**Date**: 2026-08-13
+2026-08-13 (Updated: v3.0.0)
 
 ## Decision
 
@@ -23,9 +20,9 @@ Rejected
 
 EricksonLopez.Mapper transforms **objects in memory**. It does not generate SQL or LINQ expressions. ORM projection is the responsibility of the DAL/repository layer.
 
-## NON_GOALS.md
+## Non-Goals Index
 
-See `NON_GOALS.md` for this documented as a non-goal.
+See [ADR-000: Non-Goals and Rejections](adr-000-non-goals-and-rejections.md) for the complete non-goals catalog. Always materialize EF Core queries (for example, `.AsNoTracking().ToListAsync()`) before invoking compile-time mappers in memory.
 
 ## Impact vs Competitors
 
