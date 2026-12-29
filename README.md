@@ -824,7 +824,7 @@ The `aot-smoke-test.yml` workflow executes `dotnet publish -p:PublishAot=true` o
 ## ⚡ Performance Benchmarks
 
 > **Environment:** `BenchmarkDotNet v0.15.8`, `Windows 11 (10.0.26300.9974)`, `AMD Ryzen 7 9800X3D 4.70GHz`, `.NET SDK 10.0.403`, `.NET 10.0.14` (`X64 RyuJIT x86-64-v4`), `DefaultJob`.
-> Strict equal-work equivalence across Manual, Generator, **Riok.Mapperly 4.3.1** (`[UseDeepCloning = true]`), **Mapster 10.0.13** (`Compile()`), and **AutoMapper 16.3.0**. See [docs/benchmark-results.md](https://github.com/ericksonlopezf/dotnet-mapper/blob/main/docs/benchmark-results.md) for all 4 full reports and reproduction steps.
+> Strict equal-work equivalence across Manual, Generator, **Riok.Mapperly 4.3.1** (`[UseDeepCloning = true]`), **Mapster** (`10.0.16` in CPM; baseline reports measured on `10.0.13`/`10.0.16`), and **AutoMapper** (`17.0.0` in CPM; baseline reports measured on `16.3.0`/`17.0.0`). See [docs/benchmark-results.md](https://github.com/ericksonlopezf/dotnet-mapper/blob/main/docs/benchmark-results.md) for full reports across both `.NET 10.0.14` (Ryzen 7) and `.NET 10.0.16` (EPYC 9V45).
 
 ### 1. Core Mapping (`MappingBenchmarks`)
 

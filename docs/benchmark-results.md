@@ -1,8 +1,8 @@
 # Benchmark Results & Performance Methodology
 
-> **Canonical Equal-Work Benchmark Suite:** Measured with **BenchmarkDotNet v0.15.8** (`DefaultJob`) under strict equal-work equivalence across Manual hand-written C#, **EricksonLopez.Mapper**, **Riok.Mapperly 4.3.1** (`[UseDeepCloning = true]`), **Mapster 10.0.13** (`Compile()`), and **AutoMapper 16.3.0**.
+> **Canonical Equal-Work Benchmark Suite:** Measured with **BenchmarkDotNet v0.15.8** (`DefaultJob`) under strict equal-work equivalence across Manual hand-written C#, **EricksonLopez.Mapper**, **Riok.Mapperly 4.3.1** (`[UseDeepCloning = true]`), **Mapster** (`10.0.16` in `Directory.Packages.props`), and **AutoMapper** (`17.0.0` in `Directory.Packages.props`).
 >
-> All raw reports and baselines are committed under [`benchmarks/results/`](../benchmarks/results/baseline.json).
+> All raw reports and baselines are committed under [`benchmarks/results/`](../benchmarks/results/baseline.json) (`.NET 10.0.14`, AMD Ryzen 7 9800X3D) and [`benchmarks/results/results/`](../benchmarks/results/results/Benchmarks.MappingBenchmarks-report-github.md) (`.NET 10.0.16`, AMD EPYC 9V45).
 
 ---
 

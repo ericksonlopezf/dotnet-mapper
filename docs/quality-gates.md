@@ -10,15 +10,15 @@ Per [ADR-008](adr/adr-008-testing-metrics-and-mutation-exclusions.md), mutation 
 
 | Target Package | Test Project | Config File (Repo Root) | High | Low | Break |
 |---|---|---|---:|---:|---:|
-| `EricksonLopez.Mapper.Abstractions` | `EricksonLopez.Mapper.Abstractions.Tests` | `stryker-abstractions-config.json` | `98%` | `95%` | `95%` |
-| `EricksonLopez.Mapper.DomainPrimitives` | `EricksonLopez.Mapper.DomainPrimitives.Tests` | `stryker-domainprimitives-config.json` | `98%` | `95%` | `95%` |
-| `EricksonLopez.Mapper.Mapster` | `EricksonLopez.Mapper.Mapster.Tests` | `stryker-mapster-config.json` | `98%` | `95%` | `95%` |
-| `EricksonLopez.Mapper.Result` | `EricksonLopez.Mapper.Result.Tests` | `stryker-result-config.json` | `98%` | `95%` | `95%` |
-| `EricksonLopez.Mapper.Analyzers` | `EricksonLopez.Mapper.Analyzers.Tests` | `stryker-analyzers-config.json` | `98%` | `95%` | `95%` |
-| `EricksonLopez.Mapper.Generator` | `EricksonLopez.Mapper.Generator.Tests` | `stryker-generator-config.json` | `98%` | `95%` | `95%` |
+| `EricksonLopez.Mapper.Abstractions` | `EricksonLopez.Mapper.Abstractions.Tests` | `stryker-abstractions-config.json` | `100%` | `98%` | `95%` |
+| `EricksonLopez.Mapper.DomainPrimitives` | `EricksonLopez.Mapper.DomainPrimitives.Tests` | `stryker-domainprimitives-config.json` | `100%` | `98%` | `95%` |
+| `EricksonLopez.Mapper.Mapster` | `EricksonLopez.Mapper.Mapster.Tests` | `stryker-mapster-config.json` | `100%` | `98%` | `95%` |
+| `EricksonLopez.Mapper.Result` | `EricksonLopez.Mapper.Result.Tests` | `stryker-result-config.json` | `100%` | `98%` | `95%` |
+| `EricksonLopez.Mapper.Analyzers` | `EricksonLopez.Mapper.Analyzers.Tests` | `stryker-analyzers-config.json` | `100%` | `98%` | `95%` |
+| `EricksonLopez.Mapper.Generator` | `EricksonLopez.Mapper.Generator.Tests` | `stryker-generator-config.json` | `100%` | `98%` | `95%` |
 
 ### Anti-Gaming Rules
-- `concurrency: 2` and `coverage-analysis: all` on every profile (avoiding xUnit static `.cctor` parallel misattribution under `perTest`).
+- `concurrency: 2` across all 6 profiles, using `coverage-analysis: off` on `Abstractions`, `Analyzers`, `DomainPrimitives`, `Mapster`, and `Result`, and `coverage-analysis: perTest` on `Generator`.
 - No `!Models.cs` exclusions and no `ThrowIf`/`Exception`/`Guard` exclusions in `ignore-methods`.
 - `scripts/verify-mutation-gate.js` fails if any report is missing or falls below its tier break threshold (zero synthetic score fallbacks).
 

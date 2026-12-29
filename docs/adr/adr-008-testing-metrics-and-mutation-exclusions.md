@@ -25,7 +25,7 @@ Exactly **6** canonical Stryker configurations exist at the repository root, cor
 | `stryker-generator-config.json` | `EricksonLopez.Mapper.Generator.csproj` | Tier 4 (Generator) | `100` | `98` | `95` |
 
 ### 2. Anti-Gaming & Honesty Invariants
-- **Concurrency & Coverage Analysis**: All 6 profiles enforce `"concurrency": 2` and `"coverage-analysis": "all"` (avoiding xUnit static `.cctor` parallel misattribution under `"perTest"`).
+- **Concurrency & Coverage Analysis**: All 6 profiles enforce `"concurrency": 2`, using `"coverage-analysis": "off"` on `Abstractions`, `Analyzers`, `DomainPrimitives`, `Mapster`, and `Result`, and `"coverage-analysis": "perTest"` on `Generator`.
 - **Prohibited Exclusions**: Excluding `!Models.cs` or defensive validation methods (`ThrowIf*`, `*Exception*`, `*Guard*`) is strictly forbidden and audited by `scripts/verify-compliance.ps1`.
 - **No Synthetic Fallbacks**: `scripts/verify-mutation-gate.js` MUST parse real Stryker JSON reports and evaluate each package against its tier break threshold; missing reports or synthetic `100.0` score fallbacks fail the release gate.
 - **Real Compilation in Generator Tests**: All generator tests compile emitted C# via `CSharpCompilation.Emit` with `NullableContextOptions.Enable` and `ReportDiagnostic.Error`.
